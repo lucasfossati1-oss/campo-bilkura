@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
+<meta name="app-version" content="2026-08-24-2">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -96,6 +97,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .arrow-txt{color:#185FA5;font-weight:600}
 .traslado-ruta{font-size:12px;color:#666;margin-top:2px}
 .sync-info{font-size:12px;color:#aaa;text-align:center;padding:8px;background:#f9f9f6;border-radius:10px;margin-bottom:12px;line-height:1.5}
+.sync-badge{font-size:11px;color:#c0392b;background:#fff0f0;padding:3px 10px;border-radius:20px;margin-top:6px;display:inline-block;font-weight:600}
 </style>
 </head>
 <body>
@@ -103,6 +105,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <div class="header">
   <h1>📋 Registro de Campo</h1>
   <div class="header-sub">BILKURA S.A. · La Pampa</div>
+  <div class="sync-badge" id="sync-badge" style="display:none"></div>
 </div>
 
 <div class="tabs">
@@ -116,7 +119,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 
 <!-- STOCK -->
 <div id="sec-stock" class="section active">
-  <div class="sync-info">Los datos se guardan en este celular.<br>Para sincronizar entre usuarios, compartí el archivo exportado.</div>
+  <div class="sync-info">Los datos se sincronizan solos entre celulares/oficina.<br>Si no hay señal, quedan guardados acá y se sincronizan apenas vuelva la conexión.</div>
   <div class="grand-total-card">
     <div class="grand-total-label">Total de cabezas</div>
     <div class="grand-total-num" id="grand-total">0</div>
@@ -394,10 +397,39 @@ function load(key){try{return JSON.parse(localStorage.getItem(key)||'[]');}catch
 function loadObj(key,def){try{return JSON.parse(localStorage.getItem(key)||JSON.stringify(def));}catch(e){return def;}}
 function save(key,data){
   localStorage.setItem(key,JSON.stringify(data));
-  if(_FB_KEYS.includes(key)){
-    _db.ref('bilkura/'+_fbKey(key)).set(JSON.stringify(data)).catch(e=>console.warn('Firebase save error:',e));
-  }
+  if(_FB_KEYS.includes(key))_trySyncKey(key,data);
 }
+
+// --- Sincronización robusta: si falla el guardado en Firebase (sin señal, etc.)
+// no lo tragamos en silencio: avisamos y reintentamos hasta que entre.
+function _pendingSync(){return loadObj('campo_pending_sync',{});}
+function _setPendingSync(p){localStorage.setItem('campo_pending_sync',JSON.stringify(p));updateSyncBadge();}
+function updateSyncBadge(){
+  const el=document.getElementById('sync-badge');
+  if(!el)return;
+  const n=Object.keys(_pendingSync()).length;
+  if(n>0){el.style.display='inline-block';el.textContent='🔄 '+n+(n>1?' cambios sin sincronizar':' cambio sin sincronizar');}
+  else{el.style.display='none';}
+}
+function _trySyncKey(key,data){
+  return _db.ref('bilkura/'+_fbKey(key)).set(JSON.stringify(data)).then(()=>{
+    const p=_pendingSync();
+    if(p[key]!==undefined){delete p[key];_setPendingSync(p);}
+  }).catch(e=>{
+    console.warn('Firebase save error:',e);
+    const p=_pendingSync();
+    p[key]=data;
+    _setPendingSync(p);
+    showToast('⚠️ Sin señal: se guardó en el celular, falta sincronizar');
+  });
+}
+function retryPendingSync(){
+  const p=_pendingSync();
+  Object.keys(p).forEach(key=>{if(_FB_KEYS.includes(key))_trySyncKey(key,p[key]);});
+}
+window.addEventListener('online',retryPendingSync);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')retryPendingSync();});
+setInterval(retryPendingSync,20000);
 
 function fmtDate(d){if(!d)return'';const[y,m,day]=d.split('-');return`${day}/${m}/${y}`;}
 function fmtNum(n){return Number(n).toLocaleString('es-AR');}
@@ -1101,6 +1133,31 @@ function importarDatos(){
   reader.readAsText(file);
 }
 
+// Auto-actualización: cuando la app estaba abierta en el celular (en segundo plano)
+// y en el servidor hay una versión nueva publicada, avisar en vez de quedar rota/vieja.
+const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
+let _updateBannerShown=false;
+async function checkForUpdate(){
+  try{
+    const res=await fetch(location.pathname+'?_v='+Date.now(),{cache:'no-store'});
+    const html=await res.text();
+    const m=html.match(/<meta name="app-version" content="([^"]+)"/);
+    if(m&&m[1]!==APP_VERSION)showUpdateBanner();
+  }catch(e){/* sin conexión: no molestar, se vuelve a chequear más tarde */}
+}
+function showUpdateBanner(){
+  if(_updateBannerShown)return;
+  _updateBannerShown=true;
+  const b=document.createElement('div');
+  b.id='update-banner';
+  b.style.cssText='position:fixed;top:0;left:0;right:0;background:#2d6a2d;color:#fff;text-align:center;padding:12px 16px;font-size:14px;font-weight:600;z-index:2000;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.15)';
+  b.textContent='🔄 Hay una versión nueva de la app — tocá acá para actualizar';
+  b.onclick=()=>location.reload();
+  document.body.appendChild(b);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
+window.addEventListener('online',checkForUpdate);
+
 // INIT
 populateCampoSelects();
 populateTropaFeedlotSelect();
@@ -1109,6 +1166,9 @@ renderHacienda(load('campo_hacienda'));
 renderGastos(load('campo_gastos'));
 renderLluvias(load('campo_lluvias'));
 renderTraslados(load('campo_traslados'));
+checkForUpdate();
+updateSyncBadge();
+retryPendingSync();
 </script>
 </body>
 </html>
