@@ -775,6 +775,7 @@ function saveHacienda(){
     const tropa=fl.corrales[Number(corralLink)];
     if(tropa){
       if(evento==='Pesada'&&parseNum(peso)!==null){
+        if(!tropa.pesajes)tropa.pesajes=[];
         tropa.pesajes.push({fecha,peso:parseNum(peso)});
         showToast('Pesaje sincronizado con Feedlot ✓');
       } else if(EVENTOS_RESTA.includes(evento)){
