@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-08-24-2">
+<meta name="app-version" content="2026-08-24-5">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -98,6 +98,9 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .traslado-ruta{font-size:12px;color:#666;margin-top:2px}
 .sync-info{font-size:12px;color:#aaa;text-align:center;padding:8px;background:#f9f9f6;border-radius:10px;margin-bottom:12px;line-height:1.5}
 .sync-badge{font-size:11px;color:#c0392b;background:#fff0f0;padding:3px 10px;border-radius:20px;margin-top:6px;display:inline-block;font-weight:600}
+.venc-pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;margin:3px 4px 0 0;font-weight:600;cursor:pointer}
+.venc-pill.pend{background:#fff0f0;color:#c0392b}
+.venc-pill.pago{background:#e8f5e8;color:#1a7a1a}
 </style>
 </head>
 <body>
@@ -114,6 +117,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <button class="tab" onclick="switchTab('gastos')">💰 Gastos</button>
   <button class="tab" onclick="switchTab('lluvias')">🌧 Lluvias</button>
   <button class="tab" onclick="switchTab('traslados')">🚛 Traslados</button>
+  <button class="tab" onclick="switchTab('compras')">🧾 Compras</button>
   <button class="tab" onclick="switchTab('feedlot')">🐂 Feedlot</button>
 </div>
 
@@ -164,7 +168,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
         <option>Entrada</option><option>Salida / Venta</option><option>Muerte</option><option>Parto</option><option>Recategorización</option><option>Tacto</option><option>Vacunación</option><option>Sanidad</option><option>Pesada</option><option>Otro</option>
       </select></div>
       <div><label>Peso prom. (kg)</label>
-      <input type="number" id="h-peso" placeholder="—" min="0" inputmode="numeric"></div>
+      <input type="text" id="h-peso" placeholder="—" inputmode="decimal"></div>
     </div>
     <div id="h-recat-row" style="display:none">
       <label>Categoría destino</label>
@@ -212,10 +216,10 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     </div>
     <label>Rubro</label>
     <select id="g-rubro">
-      <option>Venta hacienda</option><option>Venta granos</option><option>Arriendo cobrado</option><option>Combustible</option><option>Agroquímicos</option><option>Semillas</option><option>Veterinaria / sanidad</option><option>Salarios / jornales</option><option>Maquinaria / labores</option><option>Arriendo pagado</option><option>Impuestos</option><option>Otro</option>
+      <option>Venta hacienda</option><option>Compra hacienda</option><option>Venta granos</option><option>Arriendo cobrado</option><option>Combustible</option><option>Agroquímicos</option><option>Semillas</option><option>Veterinaria / sanidad</option><option>Salarios / jornales</option><option>Maquinaria / labores</option><option>Arriendo pagado</option><option>Impuestos</option><option>Otro</option>
     </select>
     <label>Importe ($)</label>
-    <input type="number" id="g-importe" placeholder="0" min="0" inputmode="decimal">
+    <input type="text" id="g-importe" placeholder="0" inputmode="decimal">
     <label>Descripción</label>
     <textarea id="g-desc" placeholder="Opcional..."></textarea>
     <button class="btn btn-primary" id="g-btn" onclick="saveGasto()">Guardar</button>
@@ -242,7 +246,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <div class="card-title">Nueva lluvia</div>
     <div class="row2">
       <div><label>Fecha</label><input type="date" id="l-fecha"></div>
-      <div><label>Milímetros (mm)</label><input type="number" id="l-mm" placeholder="0" min="0" step="0.1" inputmode="decimal"></div>
+      <div><label>Milímetros (mm)</label><input type="text" id="l-mm" placeholder="0" inputmode="decimal"></div>
     </div>
     <label>Campo / Sector</label>
     <select id="l-sector"><option value="">— Sin especificar —</option></select>
@@ -280,7 +284,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <select id="t-destino" onchange="checkSame()"><option value="">— Seleccioná —</option></select>
     <div id="t-warn" class="warn" style="display:none">⚠️ El origen y destino no pueden ser el mismo campo</div>
     <label>Peso prom. (kg)</label>
-    <input type="number" id="t-peso" placeholder="Opcional" min="0" inputmode="numeric">
+    <input type="text" id="t-peso" placeholder="Opcional" inputmode="decimal">
     <label>Observaciones</label>
     <textarea id="t-obs" placeholder="Motivo, condición..."></textarea>
     <button class="btn btn-primary" id="t-btn" onclick="saveTraslado()">Guardar traslado</button>
@@ -292,6 +296,67 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
       <span class="badge-count" id="t-count">0</span>
     </div>
     <div id="t-list"><div class="empty-state">Sin traslados registrados</div></div>
+  </div>
+</div>
+
+<!-- COMPRAS -->
+<div id="sec-compras" class="section">
+  <div class="card">
+    <div class="card-title">Nueva compra de hacienda</div>
+    <div class="row2">
+      <div><label>Fecha</label><input type="date" id="c-fecha"></div>
+      <div><label>Campo destino</label><select id="c-campo"><option value="">— Seleccioná —</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>Categoría</label>
+      <select id="c-cat">
+        <option>Vacas preñadas</option><option>Vacas secas</option><option>Vaquillonas</option><option>Novillos</option><option>Terneros</option><option>Terneras</option><option>Toros</option><option>Otra</option>
+      </select></div>
+      <div><label>Cabezas</label><input type="number" id="c-cabezas" placeholder="0" min="0" inputmode="numeric"></div>
+    </div>
+    <div class="row2">
+      <div><label>Kg totales</label><input type="text" id="c-kg" placeholder="Opcional" inputmode="decimal"></div>
+      <div><label>Propietario</label>
+      <select id="c-propietario">
+        <option value="">— Sin especificar —</option>
+        <option>BILKURA</option>
+        <option>Lartirigoyen</option>
+        <option>Compartido</option>
+      </select></div>
+    </div>
+    <label>N° Factura</label>
+    <input type="text" id="c-factura" placeholder="Opcional">
+    <div class="row2">
+      <div><label>Remitente / Vendedor</label><input type="text" id="c-remitente" placeholder="Opcional"></div>
+      <div><label>Consignatario</label><input type="text" id="c-consignatario" placeholder="Opcional"></div>
+    </div>
+    <div class="card-title" style="margin-top:18px;font-size:13px">Importes</div>
+    <div class="row2">
+      <div><label>Importe bruto ($)</label><input type="text" id="c-bruto" placeholder="0" inputmode="decimal"></div>
+      <div><label>Flete ($)</label><input type="text" id="c-flete" placeholder="0" inputmode="decimal"></div>
+    </div>
+    <div class="row2">
+      <div><label>IVA + Pej. ($)</label><input type="text" id="c-iva" placeholder="0" inputmode="decimal"></div>
+      <div><label>Otros gastos ($)</label><input type="text" id="c-otros" placeholder="0" inputmode="decimal"></div>
+    </div>
+    <label>Vencimientos de pago (opcional)</label>
+    <div class="row2">
+      <div><input type="date" id="c-venc-fecha"></div>
+      <div><input type="text" id="c-venc-monto" placeholder="Monto $" inputmode="decimal"></div>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="addVencimientoDraft()">+ Agregar cuota</button>
+    <div id="c-venc-list" style="margin-top:8px"></div>
+    <label>Observaciones</label>
+    <textarea id="c-obs" placeholder="Opcional..."></textarea>
+    <button class="btn btn-primary" onclick="saveCompra()" style="margin-top:16px">Guardar compra</button>
+    <p style="font-size:12px;color:#888;margin-top:10px">Al guardar se genera automáticamente el alta en Hacienda y el gasto (o las cuotas) en Gastos — no hace falta cargarlo dos veces.</p>
+  </div>
+  <div class="card">
+    <div class="list-header">
+      <span class="list-title">Historial de compras</span>
+      <span class="badge-count" id="c-count">0</span>
+    </div>
+    <div id="c-list"><div class="empty-state">Sin compras registradas</div></div>
   </div>
 </div>
 
@@ -320,7 +385,7 @@ let CAMPOS=loadObj('campo_campos_list',['El Sermon Chico','San Julian','Don Dama
 })();
 function saveCampos(){save('campo_campos_list',CAMPOS);}
 function populateCampoSelects(){
-  [['h-campo','— Sin campo —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —']].forEach(([id,lbl])=>{
+  [['h-campo','— Sin campo —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —'],['c-campo','— Seleccioná —']].forEach(([id,lbl])=>{
     const sel=document.getElementById(id);if(!sel)return;
     const prev=sel.value;
     sel.innerHTML=`<option value="">${lbl}</option>`+CAMPOS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
@@ -341,6 +406,9 @@ function cancelEdit(sec){
 const CATS=['Vacas preñadas','Vacas secas','Vaquillonas','Novillos','Terneros','Terneras','Toros','Otra'];
 const EVENTOS_SUMA=['Entrada','Parto'];
 const EVENTOS_RESTA=['Salida / Venta','Muerte'];
+// Tabla de equivalencia vaca (EV) por categoría, para el índice de carga animal.
+// Son valores estándar orientativos — si tu asesor técnico usa otra tabla, se puede ajustar acá.
+const EV_TABLE={'Vacas preñadas':1.0,'Vacas secas':0.9,'Vaquillonas':0.7,'Novillos':0.9,'Terneros':0.4,'Terneras':0.4,'Toros':1.3,'Otra':0.7};
 
 // Set today's date on all date inputs
 const today=new Date().toISOString().split('T')[0];
@@ -359,10 +427,11 @@ function showToast(msg){
 function switchTab(tab){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-  const tabs=['stock','hacienda','gastos','lluvias','traslados','feedlot'];
+  const tabs=['stock','hacienda','gastos','lluvias','traslados','compras','feedlot'];
   document.querySelectorAll('.tab')[tabs.indexOf(tab)].classList.add('active');
   document.getElementById('sec-'+tab).classList.add('active');
   if(tab==='stock')renderStock();
+  if(tab==='compras')renderCompras(load('campo_compras'));
   if(tab==='feedlot')renderFeedlot();
 }
 
@@ -370,7 +439,7 @@ function switchTab(tab){
 const _fbConfig={apiKey:"AIzaSyCE_fQU5xZTVG8CvulcM4wX0nlWoggENmQ",authDomain:"campo-bilkura.firebaseapp.com",databaseURL:"https://campo-bilkura-default-rtdb.firebaseio.com",projectId:"campo-bilkura",storageBucket:"campo-bilkura.firebasestorage.app",messagingSenderId:"577573695831",appId:"1:577573695831:web:0551faa6dc6f86b31d4e12"};
 const _fbApp=firebase.initializeApp(_fbConfig);
 const _db=firebase.database();
-const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base'];
+const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base','campo_compras','campo_hectareas'];
 
 // Sync from Firebase to localStorage on startup, then listen for changes
 function _fbKey(key){return key.replace(/_/g,'__');}
@@ -389,6 +458,8 @@ _FB_KEYS.forEach(key=>{
     if(key==='campo_feedlot')renderFeedlot();
     if(key==='campo_campos_list'){populateCampoSelects();renderStock();}
     if(key==='campo_stock_base')renderStock();
+    if(key==='campo_compras')renderCompras(val);
+    if(key==='campo_hectareas')renderStock();
   });
 });
 
@@ -431,8 +502,23 @@ window.addEventListener('online',retryPendingSync);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')retryPendingSync();});
 setInterval(retryPendingSync,20000);
 
+// Hectáreas por campo (para carga/ha). La primera vez que corre esta versión de la app
+// graba los valores que cargó Lucas como punto de partida — después son editables desde Stock.
+(function(){
+  if(localStorage.getItem('campo_hectareas')===null){
+    save('campo_hectareas',{'El Sermon Chico':1300,'San Julian':15,'Don Damaso':1500,'La Alegria':1250,'Feedlot Don Pancho':13});
+  }
+})();
+
 function fmtDate(d){if(!d)return'';const[y,m,day]=d.split('-');return`${day}/${m}/${y}`;}
 function fmtNum(n){return Number(n).toLocaleString('es-AR');}
+// Acepta coma o punto como separador decimal (en Argentina se escribe con coma).
+// Devuelve null si está vacío o no es un número válido, en vez de romper el guardado.
+function parseNum(v){
+  if(v===undefined||v===null||v==='')return null;
+  const n=parseFloat(String(v).trim().replace(',','.'));
+  return isNaN(n)?null:n;
+}
 
 function calcStockDetalladoPorPropietario(campo){
   const hacienda=load('campo_hacienda');
@@ -452,10 +538,31 @@ function calcStockDetalladoPorPropietario(campo){
 function renderCamposMgmt(){
   const cont=document.getElementById('campos-mgmt-list');
   if(!cont)return;
-  cont.innerHTML=CAMPOS.map(c=>`<div class="entry-row">
-    <div class="entry-main"><div class="entry-title">${c}</div></div>
+  const haMap=loadObj('campo_hectareas',{});
+  cont.innerHTML=CAMPOS.map(c=>{
+    const cid='ha_'+c.replace(/\W/g,'_');
+    const ha=haMap[c];
+    return `<div class="entry-row">
+    <div class="entry-main">
+      <div class="entry-title">${c}</div>
+      <div style="margin-top:5px;display:flex;align-items:center;gap:6px">
+        <input type="text" inputmode="decimal" id="${cid}" value="${ha!=null?ha:''}" placeholder="Hectáreas" style="width:100px;padding:6px 9px;font-size:13px">
+        <span style="font-size:12px;color:#888">ha</span>
+        <button class="btn btn-outline btn-sm" style="width:auto;margin:0;padding:6px 12px;font-size:12px" onclick="saveHectareas('${c.replace(/'/g,"\\'")}','${cid}')">Guardar</button>
+      </div>
+    </div>
     <button class="entry-delete" onclick="eliminarCampo('${c.replace(/'/g,"\\'")}')">×</button>
-  </div>`).join('');
+  </div>`;
+  }).join('');
+}
+function saveHectareas(campo,inputId){
+  const val=document.getElementById(inputId).value;
+  const ha=parseNum(val);
+  const map=loadObj('campo_hectareas',{});
+  if(ha===null||ha<=0)delete map[campo];else map[campo]=ha;
+  save('campo_hectareas',map);
+  showToast('Hectáreas actualizadas ✓');
+  renderStock();
 }
 function agregarCampo(){
   const inp=document.getElementById('nuevo-campo');
@@ -474,6 +581,25 @@ function eliminarCampo(nombre){
 }
 
 // ── STOCK ──
+function calcEV(stockCampo){
+  return CATS.reduce((a,cat)=>a+Math.max(0,stockCampo[cat]||0)*(EV_TABLE[cat]||0.7),0);
+}
+// Estimación aproximada de kg producidos/ha/año: (kg vendidos − kg comprados) con peso
+// registrado en los últimos 12 meses, sobre esa superficie. OJO: no incluye nacimientos,
+// muertes ni la variación de peso del stock que no se movió — es una aproximación, no un
+// número exacto, porque hoy el peso no se carga en todos los movimientos.
+function calcKgHaAnio(campo,ha){
+  if(!ha)return null;
+  const desde=new Date();desde.setFullYear(desde.getFullYear()-1);
+  const movs=load('campo_hacienda').filter(r=>r.campo===campo&&r.peso!=null&&new Date(r.fecha)>=desde);
+  let kgSalida=0,kgEntrada=0,tieneDatos=false;
+  movs.forEach(r=>{
+    if(r.evento==='Salida / Venta'){kgSalida+=r.peso*r.cant;tieneDatos=true;}
+    else if(r.evento==='Entrada'){kgEntrada+=r.peso*r.cant;tieneDatos=true;}
+  });
+  if(!tieneDatos)return null;
+  return (kgSalida-kgEntrada)/ha;
+}
 function calcStock(){
   const base=loadObj('campo_stock_base',{});
   const hacienda=load('campo_hacienda');
@@ -556,9 +682,22 @@ function renderStock(){
     } else {
       contenido=rows;
     }
+    const haMap=loadObj('campo_hectareas',{});
+    const ha=haMap[campo]||0;
+    let cargaHtml='';
+    if(ha>0){
+      const cabHa=total/ha;
+      const evHa=calcEV(stock[campo])/ha;
+      const kgHa=calcKgHaAnio(campo,ha);
+      cargaHtml=`<div class="campo-footer" style="background:#fff;color:#666;font-size:12px;font-weight:500;flex-direction:column;align-items:flex-start;gap:3px;padding-top:10px">
+        <div style="display:flex;justify-content:space-between;width:100%"><span>Carga</span><span>${cabHa.toFixed(2)} cab./ha · ${evHa.toFixed(2)} EV/ha</span></div>
+        <div style="display:flex;justify-content:space-between;width:100%"><span>Producción aprox.</span><span>${kgHa!=null?kgHa.toFixed(0)+' kg/ha/año':'— sin datos de peso'}</span></div>
+        <div style="font-size:10px;color:#aaa;line-height:1.3">${ha} ha${kgHa!=null?' · producción estimada: ventas − compras con peso, últimos 12 meses (no incluye nacimientos/muertes)':''}</div>
+      </div>`;
+    }
     const blk=document.createElement('div');
     blk.className='campo-block';
-    blk.innerHTML=`<div class="campo-header"><span class="campo-nombre">${campo}</span><span class="campo-total-badge">${total} cab.</span></div>${contenido}<div class="campo-footer"><span>Total</span><span>${total} cab.</span></div>`;
+    blk.innerHTML=`<div class="campo-header"><span class="campo-nombre">${campo}</span><span class="campo-total-badge">${total} cab.</span></div>${contenido}<div class="campo-footer"><span>Total</span><span>${total} cab.</span></div>${cargaHtml}`;
     cont.appendChild(blk);
   });
 }
@@ -616,7 +755,7 @@ function saveHacienda(){
   if(!fecha||!cant){showToast('Completá fecha y cantidad');return;}
   if(evento==='Recategorización'&&cat===catDestino){showToast('La categoría origen y destino no pueden ser iguales');return;}
   const propietario=document.getElementById('h-propietario').value;
-  const rec={fecha,cat,cant:Number(cant),evento,peso:peso?Number(peso):null,obs,campo,nombre:nombre||null,catDestino:evento==='Recategorización'?catDestino:null,propietario:propietario||null};
+  const rec={fecha,cat,cant:Number(cant),evento,peso:parseNum(peso),obs,campo,nombre:nombre||null,catDestino:evento==='Recategorización'?catDestino:null,propietario:propietario||null};
   let data=load('campo_hacienda');
   if(editingId.h){
     data=data.map(r=>r.id===editingId.h?{...r,...rec}:r);
@@ -635,8 +774,8 @@ function saveHacienda(){
     const fl=flLoad();
     const tropa=fl.corrales[Number(corralLink)];
     if(tropa){
-      if(evento==='Pesada'&&peso){
-        tropa.pesajes.push({fecha,peso:Number(peso)});
+      if(evento==='Pesada'&&parseNum(peso)!==null){
+        tropa.pesajes.push({fecha,peso:parseNum(peso)});
         showToast('Pesaje sincronizado con Feedlot ✓');
       } else if(EVENTOS_RESTA.includes(evento)){
         tropa.cant=Math.max(0,tropa.cant-Number(cant));
@@ -678,17 +817,45 @@ function renderHacienda(data){
   document.getElementById('h-count').textContent=data.length;
   const list=document.getElementById('h-list');
   if(!data.length){list.innerHTML='<div class="empty-state">Sin registros aún</div>';return;}
-  list.innerHTML=data.map(r=>`<div class="entry-row">
+  // Si esta entrada nació de una compra (pestaña Compras), mostramos un link
+  // "Ver compra" que despliega el detalle sin salir de Hacienda.
+  const compraPorHacienda={};
+  load('campo_compras').forEach(c=>{if(c.haciendaId)compraPorHacienda[c.haciendaId]=c;});
+  list.innerHTML=data.map(r=>{
+    const compra=compraPorHacienda[r.id];
+    let compraBlock='';
+    if(compra){
+      const vencHtml=(compra.vencimientos&&compra.vencimientos.length)
+        ?'<div style="margin-top:6px">'+compra.vencimientos.map((v,i)=>`<span class="venc-pill ${v.pagado?'pago':'pend'}" onclick="toggleVencimientoPagado(${compra.id},${i})">${fmtDate(v.fecha)} · $${fmtNum(v.monto)} ${v.pagado?'✓':'⏳'}</span>`).join('')+'</div>'
+        :'';
+      compraBlock=`<button onclick="toggleCompraDetail(${r.id})" style="background:none;border:none;color:#2d6a2d;font-size:12px;font-weight:600;padding:5px 0 0;cursor:pointer">🧾 Ver compra</button>
+      <div id="compra-detail-${r.id}" style="display:none;margin-top:6px;padding:10px 12px;background:#f9f9f6;border-radius:10px;font-size:12px;color:#555;line-height:1.6">
+        ${compra.factura?`Factura: <strong>${compra.factura}</strong><br>`:''}
+        ${compra.remitente?`Vendedor: ${compra.remitente}<br>`:''}
+        ${compra.consignatario?`Consignatario: ${compra.consignatario}<br>`:''}
+        Bruto: $${fmtNum(compra.bruto)} · Flete: $${fmtNum(compra.flete)} · IVA: $${fmtNum(compra.iva)}${compra.otros?' · Otros: $'+fmtNum(compra.otros):''}<br>
+        <strong>Total a pagar: $${fmtNum(compra.importeTotal)}</strong>
+        ${vencHtml}
+      </div>`;
+    }
+    return `<div class="entry-row">
     <div class="entry-main">
       <div class="entry-title">${r.evento} · ${r.cant} ${r.cat}${r.catDestino?' → '+r.catDestino:''}</div>
       ${r.nombre?`<div style="font-size:12px;color:#2d6a2d;font-weight:600;margin-top:2px">🐄 ${r.nombre}</div>`:''}
       <div class="entry-sub">${fmtDate(r.fecha)}${r.campo?' · '+r.campo:''}${r.propietario?' · <strong>'+r.propietario+'</strong>':''}${r.peso?' · '+r.peso+' kg':''}${r.obs?' · '+r.obs:''}</div>
+      ${compraBlock}
     </div>
     <div class="entry-actions">
       <button class="entry-edit" onclick="editHacienda(${r.id})">✏️</button>
       <button class="entry-delete" onclick="deleteHacienda(${r.id})">×</button>
     </div>
-  </div>`).join('');
+  </div>`;
+  }).join('');
+}
+function toggleCompraDetail(haciendaId){
+  const el=document.getElementById('compra-detail-'+haciendaId);
+  if(!el)return;
+  el.style.display=el.style.display==='block'?'none':'block';
 }
 
 // ── GASTOS ──
@@ -696,8 +863,9 @@ function saveGasto(){
   const fecha=document.getElementById('g-fecha').value,tipo=document.getElementById('g-tipo').value,
     rubro=document.getElementById('g-rubro').value,importe=document.getElementById('g-importe').value,
     desc=document.getElementById('g-desc').value;
-  if(!fecha||!importe){showToast('Completá fecha e importe');return;}
-  const rec={fecha,tipo,rubro,importe:Number(importe),desc};
+  const importeNum=parseNum(importe);
+  if(!fecha||importeNum===null){showToast('Completá fecha e importe');return;}
+  const rec={fecha,tipo,rubro,importe:importeNum,desc};
   let data=load('campo_gastos');
   if(editingId.g){
     data=data.map(r=>r.id===editingId.g?{...r,...rec}:r);
@@ -754,8 +922,9 @@ function renderGastos(data){
 function saveLluvia(){
   const fecha=document.getElementById('l-fecha').value,mm=document.getElementById('l-mm').value,
     sector=document.getElementById('l-sector').value,obs=document.getElementById('l-obs').value;
-  if(!fecha||!mm){showToast('Completá fecha y milímetros');return;}
-  const rec={fecha,mm:Number(mm),sector,obs};
+  const mmNum=parseNum(mm);
+  if(!fecha||mmNum===null){showToast('Completá fecha y milímetros');return;}
+  const rec={fecha,mm:mmNum,sector,obs};
   let data=load('campo_lluvias');
   if(editingId.l){
     data=data.map(r=>r.id===editingId.l?{...r,...rec}:r);
@@ -811,7 +980,7 @@ function saveTraslado(){
     obs=document.getElementById('t-obs').value;
   if(!fecha||!cant||!origen||!destino){showToast('Completá todos los campos requeridos');return;}
   if(origen===destino){showToast('Origen y destino deben ser distintos');return;}
-  const rec={fecha,cat,cant:Number(cant),origen,destino,peso:peso?Number(peso):null,obs};
+  const rec={fecha,cat,cant:Number(cant),origen,destino,peso:parseNum(peso),obs};
   let data=load('campo_traslados');
   if(editingId.t){
     data=data.map(r=>r.id===editingId.t?{...r,...rec}:r);
@@ -863,6 +1032,130 @@ function renderTraslados(data){
       <button class="entry-delete" onclick="deleteTraslado(${r.id})">×</button>
     </div>
   </div>`).join('');
+}
+
+// ── COMPRAS ──
+// Una compra genera automáticamente: 1) el alta correspondiente en Hacienda,
+// y 2) el/los gasto(s) en Gastos (uno por cuota, o uno solo si no hay cuotas).
+// Guardamos los ids generados (haciendaId, gastoIds) para poder borrarlos en
+// cascada si se borra la compra, y así nunca quede un alta o un gasto huérfano.
+let _compraVenc=[];
+function addVencimientoDraft(){
+  const fecha=document.getElementById('c-venc-fecha').value;
+  const monto=parseNum(document.getElementById('c-venc-monto').value);
+  if(!fecha||monto===null){showToast('Completá fecha y monto de la cuota');return;}
+  _compraVenc.push({fecha,monto,pagado:false});
+  document.getElementById('c-venc-fecha').value='';
+  document.getElementById('c-venc-monto').value='';
+  renderVencimientosDraft();
+}
+function removeVencimientoDraft(i){_compraVenc.splice(i,1);renderVencimientosDraft();}
+function renderVencimientosDraft(){
+  const cont=document.getElementById('c-venc-list');
+  if(!cont)return;
+  if(!_compraVenc.length){cont.innerHTML='<div style="font-size:12px;color:#aaa;padding:4px 0">Sin cuotas cargadas — se va a registrar un solo pago por el total, en la fecha de la compra.</div>';return;}
+  cont.innerHTML=_compraVenc.map((v,i)=>`<div class="pesaje-item">
+      <span>${fmtDate(v.fecha)} · $${fmtNum(v.monto)}</span>
+      <button onclick="removeVencimientoDraft(${i})" style="background:none;border:none;color:#ccc;cursor:pointer;font-size:18px;padding:0 2px">×</button>
+    </div>`).join('');
+}
+function saveCompra(){
+  const fecha=document.getElementById('c-fecha').value;
+  const campo=document.getElementById('c-campo').value;
+  const cat=document.getElementById('c-cat').value;
+  const cabezas=Number(document.getElementById('c-cabezas').value)||0;
+  const kg=parseNum(document.getElementById('c-kg').value);
+  const factura=document.getElementById('c-factura').value;
+  const remitente=document.getElementById('c-remitente').value;
+  const consignatario=document.getElementById('c-consignatario').value;
+  const bruto=parseNum(document.getElementById('c-bruto').value)||0;
+  const flete=parseNum(document.getElementById('c-flete').value)||0;
+  const iva=parseNum(document.getElementById('c-iva').value)||0;
+  const otros=parseNum(document.getElementById('c-otros').value)||0;
+  const propietario=document.getElementById('c-propietario').value;
+  const obs=document.getElementById('c-obs').value;
+  if(!fecha||!campo||!cabezas){showToast('Completá fecha, campo y cabezas');return;}
+  const importeTotal=bruto+flete+iva+otros;
+  const vencimientos=_compraVenc.slice();
+  const descBase='Compra '+cabezas+' '+cat+(factura?' · Fact. '+factura:'')+(remitente?' · '+remitente:'');
+  // Usamos un mismo timestamp base y offsets fijos para los ids relacionados,
+  // así no chocan entre sí aunque se generen en el mismo instante.
+  const base=Date.now();
+  // 1) Alta automática en Hacienda
+  const haciendaId=base;
+  const pesoProm=(kg&&cabezas)?Math.round((kg/cabezas)*10)/10:null;
+  const hData=load('campo_hacienda');
+  hData.unshift({id:haciendaId,fecha,cat,cant:cabezas,evento:'Entrada',peso:pesoProm,obs:descBase,campo,nombre:null,catDestino:null,propietario:propietario||null});
+  save('campo_hacienda',hData);
+  // 2) Gasto(s) automáticos — una cuota por vencimiento, o un pago único si no hay cuotas
+  const gData=load('campo_gastos');
+  const gastoIds=[];
+  if(vencimientos.length){
+    vencimientos.forEach((v,i)=>{
+      const gid=base+10+i;
+      gastoIds.push(gid);
+      gData.unshift({id:gid,fecha:v.fecha,tipo:'egreso',rubro:'Compra hacienda',importe:v.monto,desc:descBase+' · Cuota '+(i+1)+'/'+vencimientos.length});
+    });
+  } else {
+    const gid=base+10;
+    gastoIds.push(gid);
+    gData.unshift({id:gid,fecha,tipo:'egreso',rubro:'Compra hacienda',importe:importeTotal,desc:descBase});
+  }
+  save('campo_gastos',gData);
+  // 3) La compra en sí, con los ids vinculados para poder borrar en cascada
+  const cData=load('campo_compras');
+  cData.unshift({id:base+9000,fecha,campo,cat,cabezas,kg,factura,remitente,consignatario,bruto,flete,iva,otros,importeTotal,propietario:propietario||null,obs,vencimientos,haciendaId,gastoIds});
+  save('campo_compras',cData);
+  // Reset del formulario
+  ['c-factura','c-remitente','c-consignatario','c-cabezas','c-kg','c-bruto','c-flete','c-iva','c-otros','c-obs'].forEach(id=>{document.getElementById(id).value='';});
+  _compraVenc=[];
+  renderVencimientosDraft();
+  renderCompras(cData);
+  renderHacienda(hData);
+  renderGastos(gData);
+  renderStock();
+  showToast('Compra registrada — se generó el alta en Hacienda y el gasto ✓');
+}
+function toggleVencimientoPagado(compraId,idx){
+  const data=load('campo_compras');
+  const r=data.find(x=>x.id===compraId);
+  if(!r||!r.vencimientos||!r.vencimientos[idx])return;
+  r.vencimientos[idx].pagado=!r.vencimientos[idx].pagado;
+  save('campo_compras',data);
+  renderCompras(data);
+}
+function deleteCompra(id){
+  const r=load('campo_compras').find(r=>r.id===id);
+  if(!r)return;
+  if(!confirm('¿Borrar esta compra? También se borra el alta generada en Hacienda y el/los gasto(s) generados por esta compra.'))return;
+  if(r.haciendaId){const h=load('campo_hacienda').filter(x=>x.id!==r.haciendaId);save('campo_hacienda',h);renderHacienda(h);}
+  if(r.gastoIds&&r.gastoIds.length){const g=load('campo_gastos').filter(x=>!r.gastoIds.includes(x.id));save('campo_gastos',g);renderGastos(g);}
+  const data=load('campo_compras').filter(x=>x.id!==id);
+  save('campo_compras',data);
+  renderCompras(data);
+  renderStock();
+  showToast('Compra y registros vinculados borrados');
+}
+function renderCompras(data){
+  document.getElementById('c-count').textContent=data.length;
+  const list=document.getElementById('c-list');
+  if(!data.length){list.innerHTML='<div class="empty-state">Sin compras registradas</div>';return;}
+  list.innerHTML=data.map(r=>{
+    const vencHtml=(r.vencimientos&&r.vencimientos.length)
+      ?'<div style="margin-top:4px">'+r.vencimientos.map((v,i)=>`<span class="venc-pill ${v.pagado?'pago':'pend'}" onclick="toggleVencimientoPagado(${r.id},${i})">${fmtDate(v.fecha)} · $${fmtNum(v.monto)} ${v.pagado?'✓':'⏳'}</span>`).join('')+'</div>'
+      :'';
+    return `<div class="entry-row">
+      <div class="entry-main">
+        <div class="entry-title">${r.cabezas} ${r.cat} · ${r.campo}</div>
+        <div class="entry-sub">${fmtDate(r.fecha)}${r.factura?' · Fact. '+r.factura:''}${r.remitente?' · '+r.remitente:''}</div>
+        <div class="entry-sub">$${fmtNum(r.importeTotal)} a pagar${r.propietario?' · '+r.propietario:''}</div>
+        ${vencHtml}
+      </div>
+      <div class="entry-actions">
+        <button class="entry-delete" onclick="deleteCompra(${r.id})">×</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 // ── FEEDLOT ──
@@ -1006,7 +1299,7 @@ function renderFeedlotDetail(d){
           <div><label>Fecha entrada</label><input type="date" id="fl-fecha-ent" value="${today}"></div>
         </div>
         <label>Peso vivo inicial promedio (kg)</label>
-        <input type="number" id="fl-peso-ini" placeholder="0" min="0" inputmode="decimal">
+        <input type="text" id="fl-peso-ini" placeholder="0" inputmode="decimal">
         <label>Observaciones</label>
         <textarea id="fl-obs" placeholder="Origen, condición, etc..."></textarea>
         <button class="btn btn-primary" onclick="flIngresarTropa(${n})" style="margin-top:14px">Ingresar al corral</button>
@@ -1043,7 +1336,7 @@ function renderFeedlotDetail(d){
       <div style="margin-top:14px;font-size:13px;font-weight:600;color:#444;margin-bottom:6px">Historial de pesajes</div>
       ${pesajesHtml}
       <div class="row2" style="margin-top:12px">
-        <div><label style="margin-top:0">Nuevo peso (kg/cab)</label><input type="number" id="fl-nuevo-peso" placeholder="0" min="0" inputmode="decimal"></div>
+        <div><label style="margin-top:0">Nuevo peso (kg/cab)</label><input type="text" id="fl-nuevo-peso" placeholder="0" inputmode="decimal"></div>
         <div><label style="margin-top:0">Fecha</label><input type="date" id="fl-nuevo-fecha" value="${today}"></div>
       </div>
       <button class="btn btn-primary btn-sm" onclick="flRegistrarPesaje(${n})">Registrar pesaje</button>
@@ -1058,23 +1351,25 @@ function flIngresarTropa(n){
   const cat=document.getElementById('fl-cat').value;
   const cant=document.getElementById('fl-cant').value;
   const fecha=document.getElementById('fl-fecha-ent').value;
-  const peso=document.getElementById('fl-peso-ini').value;
+  const pesoRaw=document.getElementById('fl-peso-ini').value;
+  const peso=parseNum(pesoRaw);
   const obs=document.getElementById('fl-obs').value;
-  if(!nombre||!cant||!fecha||!peso){showToast('Completá todos los campos obligatorios');return;}
+  if(!nombre||!cant||!fecha||peso===null){showToast('Completá todos los campos obligatorios');return;}
   const d=flLoad();
-  d.corrales[n]={id:Date.now(),corral:n,nombre,cat,cant:Number(cant),fechaEntrada:fecha,pesoInicial:Number(peso),pesajes:[],obs};
+  d.corrales[n]={id:Date.now(),corral:n,nombre,cat,cant:Number(cant),fechaEntrada:fecha,pesoInicial:peso,pesajes:[],obs};
   flSave(d);
   showToast('Tropa ingresada al corral '+n+' ✓');
   renderFeedlot();
 }
 
 function flRegistrarPesaje(n){
-  const peso=document.getElementById('fl-nuevo-peso').value;
+  const pesoRaw=document.getElementById('fl-nuevo-peso').value;
+  const peso=parseNum(pesoRaw);
   const fecha=document.getElementById('fl-nuevo-fecha').value;
-  if(!peso||!fecha){showToast('Completá peso y fecha');return;}
+  if(peso===null||!fecha){showToast('Completá peso y fecha');return;}
   const d=flLoad();
   if(!d.corrales[n])return;
-  d.corrales[n].pesajes.push({fecha,peso:Number(peso)});
+  d.corrales[n].pesajes.push({fecha,peso});
   flSave(d);
   showToast('Pesaje registrado ✓');
   renderFeedlot();
@@ -1105,7 +1400,7 @@ function flRetirarTropa(n){
 
 // ── EXPORTAR / IMPORTAR ──
 function exportarDatos(){
-  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list'];
+  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list','campo_compras','campo_hectareas'];
   const backup={};
   keys.forEach(k=>{const v=localStorage.getItem(k);if(v)backup[k]=JSON.parse(v);});
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
@@ -1166,6 +1461,8 @@ renderHacienda(load('campo_hacienda'));
 renderGastos(load('campo_gastos'));
 renderLluvias(load('campo_lluvias'));
 renderTraslados(load('campo_traslados'));
+renderCompras(load('campo_compras'));
+renderVencimientosDraft();
 checkForUpdate();
 updateSyncBadge();
 retryPendingSync();
