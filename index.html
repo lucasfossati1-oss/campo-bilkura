@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-08-24-5">
+<meta name="app-version" content="2026-08-24-6">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -1369,6 +1369,7 @@ function flRegistrarPesaje(n){
   if(peso===null||!fecha){showToast('Completá peso y fecha');return;}
   const d=flLoad();
   if(!d.corrales[n])return;
+  if(!d.corrales[n].pesajes)d.corrales[n].pesajes=[];
   d.corrales[n].pesajes.push({fecha,peso});
   flSave(d);
   showToast('Pesaje registrado ✓');
@@ -1378,6 +1379,7 @@ function flRegistrarPesaje(n){
 function flDeletePesaje(n,idx){
   if(!confirm('¿Borrar este pesaje?'))return;
   const d=flLoad();
+  if(!d.corrales[n]||!d.corrales[n].pesajes)return;
   d.corrales[n].pesajes.splice(idx,1);
   flSave(d);
   renderFeedlot();
