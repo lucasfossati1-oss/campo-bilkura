@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-08-24-6">
+<meta name="app-version" content="2026-08-25-1">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -101,6 +101,22 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .venc-pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;margin:3px 4px 0 0;font-weight:600;cursor:pointer}
 .venc-pill.pend{background:#fff0f0;color:#c0392b}
 .venc-pill.pago{background:#e8f5e8;color:#1a7a1a}
+/* FILTRO HACIENDA */
+.filtro-clear{font-size:12px;color:#888;text-align:right;margin-top:8px;cursor:pointer;text-decoration:underline}
+.mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini-stat{border-radius:12px;padding:12px;text-align:center}
+.mini-stat-num{font-size:21px;font-weight:700;line-height:1.2}
+.mini-stat-lbl{font-size:11px;margin-top:3px;opacity:0.85;font-weight:600}
+.mini-stat.stock{background:#eaf1fb;color:#185FA5}
+.mini-stat.altas{background:#e8f5e8;color:#1a7a1a}
+.mini-stat.bajas{background:#fff0f0;color:#c0392b}
+.mini-stat.peso{background:#fdf3e3;color:#a06a10}
+.h-table-wrap{overflow-x:auto;margin:-4px -4px 0}
+.h-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px}
+.h-table th{text-align:left;font-size:11px;color:#888;font-weight:600;padding:8px;border-bottom:1.5px solid #e5e5e0;white-space:nowrap}
+.h-table td{padding:9px 8px;border-bottom:1px solid #f0f0eb;white-space:nowrap;cursor:pointer}
+.h-table tbody tr.h-row:active{background:#fafaf7}
+.h-detail-cell{white-space:normal!important;cursor:default!important}
 </style>
 </head>
 <body>
@@ -195,6 +211,17 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <textarea id="h-obs" placeholder="Opcional..."></textarea>
     <button class="btn btn-primary" id="h-btn" onclick="saveHacienda()">Guardar registro</button>
     <button class="btn btn-outline" id="h-cancel" style="display:none;margin-top:8px" onclick="cancelEdit('h')">Cancelar edición</button>
+  </div>
+  <div class="card">
+    <div class="card-title">🔍 Filtrar</div>
+    <div class="row2">
+      <div><label style="margin-top:0">Unidad productiva</label>
+      <select id="h-filtro-campo" onchange="renderHacienda(load('campo_hacienda'))"></select></div>
+      <div><label style="margin-top:0">Categoría</label>
+      <select id="h-filtro-cat" onchange="renderHacienda(load('campo_hacienda'))"></select></div>
+    </div>
+    <div id="h-filtro-clear" class="filtro-clear" style="display:none" onclick="limpiarFiltroHacienda()">✕ Limpiar filtro</div>
+    <div id="h-filtro-resumen" style="margin-top:14px"></div>
   </div>
   <div class="card">
     <div class="list-header">
@@ -385,11 +412,21 @@ let CAMPOS=loadObj('campo_campos_list',['El Sermon Chico','San Julian','Don Dama
 })();
 function saveCampos(){save('campo_campos_list',CAMPOS);}
 function populateCampoSelects(){
-  [['h-campo','— Sin campo —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —'],['c-campo','— Seleccioná —']].forEach(([id,lbl])=>{
+  [['h-campo','— Sin campo —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —'],['c-campo','— Seleccioná —'],['h-filtro-campo','Todas las unidades']].forEach(([id,lbl])=>{
     const sel=document.getElementById(id);if(!sel)return;
     const prev=sel.value;
     sel.innerHTML=`<option value="">${lbl}</option>`+CAMPOS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
   });
+}
+function populateHaciendaFiltroCat(){
+  const sel=document.getElementById('h-filtro-cat');if(!sel)return;
+  const prev=sel.value;
+  sel.innerHTML=`<option value="">Todas las categorías</option>`+CATS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
+}
+function limpiarFiltroHacienda(){
+  document.getElementById('h-filtro-campo').value='';
+  document.getElementById('h-filtro-cat').value='';
+  renderHacienda(load('campo_hacienda'));
 }
 const editingId={h:null,g:null,l:null,t:null};
 
@@ -815,48 +852,84 @@ function editHacienda(id){
 }
 function deleteHacienda(id){if(!confirm('¿Borrar este registro?'))return;const data=load('campo_hacienda').filter(r=>r.id!==id);save('campo_hacienda',data);renderHacienda(data);}
 function renderHacienda(data){
-  document.getElementById('h-count').textContent=data.length;
+  const filtroCampoEl=document.getElementById('h-filtro-campo'),filtroCatEl=document.getElementById('h-filtro-cat');
+  const filtroCampo=filtroCampoEl?filtroCampoEl.value:'',filtroCat=filtroCatEl?filtroCatEl.value:'';
+  const hayFiltro=!!(filtroCampo||filtroCat);
+  document.getElementById('h-filtro-clear').style.display=hayFiltro?'block':'none';
+  const filtered=data.filter(r=>(!filtroCampo||r.campo===filtroCampo)&&(!filtroCat||r.cat===filtroCat));
+  renderHaciendaResumen(filtered);
+  document.getElementById('h-count').textContent=filtered.length+(hayFiltro?' / '+data.length:'');
   const list=document.getElementById('h-list');
-  if(!data.length){list.innerHTML='<div class="empty-state">Sin registros aún</div>';return;}
-  // Si esta entrada nació de una compra (pestaña Compras), mostramos un link
-  // "Ver compra" que despliega el detalle sin salir de Hacienda.
+  if(!filtered.length){
+    list.innerHTML=`<div class="empty-state">${hayFiltro?'Sin registros para este filtro':'Sin registros aún'}</div>`;
+    return;
+  }
+  // Si esta entrada nació de una compra (pestaña Compras), mostramos el detalle
+  // de esa compra al desplegar la fila, sin salir de Hacienda.
   const compraPorHacienda={};
   load('campo_compras').forEach(c=>{if(c.haciendaId)compraPorHacienda[c.haciendaId]=c;});
-  list.innerHTML=data.map(r=>{
-    const compra=compraPorHacienda[r.id];
-    let compraBlock='';
-    if(compra){
-      const vencHtml=(compra.vencimientos&&compra.vencimientos.length)
-        ?'<div style="margin-top:6px">'+compra.vencimientos.map((v,i)=>`<span class="venc-pill ${v.pagado?'pago':'pend'}" onclick="toggleVencimientoPagado(${compra.id},${i})">${fmtDate(v.fecha)} · $${fmtNum(v.monto)} ${v.pagado?'✓':'⏳'}</span>`).join('')+'</div>'
-        :'';
-      compraBlock=`<button onclick="toggleCompraDetail(${r.id})" style="background:none;border:none;color:#2d6a2d;font-size:12px;font-weight:600;padding:5px 0 0;cursor:pointer">🧾 Ver compra</button>
-      <div id="compra-detail-${r.id}" style="display:none;margin-top:6px;padding:10px 12px;background:#f9f9f6;border-radius:10px;font-size:12px;color:#555;line-height:1.6">
-        ${compra.factura?`Factura: <strong>${compra.factura}</strong><br>`:''}
-        ${compra.remitente?`Vendedor: ${compra.remitente}<br>`:''}
-        ${compra.consignatario?`Consignatario: ${compra.consignatario}<br>`:''}
-        Bruto: $${fmtNum(compra.bruto)} · Flete: $${fmtNum(compra.flete)} · IVA: $${fmtNum(compra.iva)}${compra.otros?' · Otros: $'+fmtNum(compra.otros):''}<br>
-        <strong>Total a pagar: $${fmtNum(compra.importeTotal)}</strong>
-        ${vencHtml}
-      </div>`;
-    }
-    return `<div class="entry-row">
-    <div class="entry-main">
-      <div class="entry-title">${r.evento} · ${r.cant} ${r.cat}${r.catDestino?' → '+r.catDestino:''}</div>
-      ${r.nombre?`<div style="font-size:12px;color:#2d6a2d;font-weight:600;margin-top:2px">🐄 ${r.nombre}</div>`:''}
-      <div class="entry-sub">${fmtDate(r.fecha)}${r.campo?' · '+r.campo:''}${r.propietario?' · <strong>'+r.propietario+'</strong>':''}${r.peso?' · '+r.peso+' kg':''}${r.obs?' · '+r.obs:''}</div>
-      ${compraBlock}
-    </div>
-    <div class="entry-actions">
-      <button class="entry-edit" onclick="editHacienda(${r.id})">✏️</button>
-      <button class="entry-delete" onclick="deleteHacienda(${r.id})">×</button>
-    </div>
-  </div>`;
-  }).join('');
+  list.innerHTML=`<div class="h-table-wrap"><table class="h-table">
+    <thead><tr><th>Fecha</th><th>Evento</th><th>Cant.</th><th>Categoría</th><th>Campo</th><th>Peso</th></tr></thead>
+    <tbody>
+    ${filtered.map(r=>{
+      const compra=compraPorHacienda[r.id];
+      let detailInner=`${r.nombre?`🐄 <strong>${r.nombre}</strong><br>`:''}${r.catDestino?`Recategoriza a: ${r.catDestino}<br>`:''}${r.propietario?`Propietario: <strong>${r.propietario}</strong><br>`:''}${r.obs?`${r.obs}<br>`:''}`;
+      if(compra){
+        const vencHtml=(compra.vencimientos&&compra.vencimientos.length)
+          ?'<div style="margin-top:6px">'+compra.vencimientos.map((v,i)=>`<span class="venc-pill ${v.pagado?'pago':'pend'}" onclick="event.stopPropagation();toggleVencimientoPagado(${compra.id},${i})">${fmtDate(v.fecha)} · $${fmtNum(v.monto)} ${v.pagado?'✓':'⏳'}</span>`).join('')+'</div>'
+          :'';
+        detailInner+=`<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e5e5e0">
+          🧾 <strong>Compra</strong>${compra.factura?' · Fact. '+compra.factura:''}${compra.remitente?' · '+compra.remitente:''}<br>
+          Total a pagar: $${fmtNum(compra.importeTotal)}
+          ${vencHtml}
+        </div>`;
+      }
+      if(!detailInner)detailInner='<span style="color:#aaa">Sin más datos</span>';
+      return `<tr class="h-row" onclick="toggleHaciendaDetail(${r.id})">
+        <td>${fmtDate(r.fecha)}</td>
+        <td>${r.evento}</td>
+        <td>${r.cant}</td>
+        <td>${r.cat}</td>
+        <td>${r.campo||'—'}</td>
+        <td>${r.peso?r.peso+' kg':'—'}</td>
+      </tr>
+      <tr id="h-detail-${r.id}" style="display:none">
+        <td colspan="6" class="h-detail-cell">
+          <div style="padding:6px 2px 8px;font-size:12.5px;color:#555;line-height:1.6">
+            ${detailInner}
+            <div style="margin-top:10px;display:flex;gap:16px">
+              <button onclick="event.stopPropagation();editHacienda(${r.id})" style="background:none;border:none;color:#2d6a2d;font-weight:600;font-size:12.5px;cursor:pointer;padding:0">✏️ Editar</button>
+              <button onclick="event.stopPropagation();deleteHacienda(${r.id})" style="background:none;border:none;color:#c0392b;font-weight:600;font-size:12.5px;cursor:pointer;padding:0">× Borrar</button>
+            </div>
+          </div>
+        </td>
+      </tr>`;
+    }).join('')}
+    </tbody>
+  </table></div>`;
 }
-function toggleCompraDetail(haciendaId){
-  const el=document.getElementById('compra-detail-'+haciendaId);
+function toggleHaciendaDetail(id){
+  const el=document.getElementById('h-detail-'+id);
   if(!el)return;
-  el.style.display=el.style.display==='block'?'none':'block';
+  el.style.display=el.style.display==='table-row'?'none':'table-row';
+}
+function renderHaciendaResumen(filtered){
+  const el=document.getElementById('h-filtro-resumen');
+  if(!el)return;
+  if(!filtered.length){el.innerHTML='';return;}
+  let stock=0,altas=0,bajas=0;const pesos=[];
+  filtered.forEach(r=>{
+    if(EVENTOS_SUMA.includes(r.evento)){stock+=r.cant;altas+=r.cant;}
+    else if(EVENTOS_RESTA.includes(r.evento)){stock-=r.cant;bajas+=r.cant;}
+    if(r.peso!=null)pesos.push(r.peso);
+  });
+  const pesoProm=pesos.length?(pesos.reduce((a,b)=>a+b,0)/pesos.length):null;
+  el.innerHTML=`<div class="mini-stats">
+    <div class="mini-stat stock"><div class="mini-stat-num">${stock}</div><div class="mini-stat-lbl">🐄 STOCK NETO</div></div>
+    <div class="mini-stat altas"><div class="mini-stat-num">${altas}</div><div class="mini-stat-lbl">📥 ALTAS</div></div>
+    <div class="mini-stat bajas"><div class="mini-stat-num">${bajas}</div><div class="mini-stat-lbl">📤 BAJAS</div></div>
+    <div class="mini-stat peso"><div class="mini-stat-num">${pesoProm!=null?pesoProm.toFixed(0):'—'}</div><div class="mini-stat-lbl">⚖️ PESO PROM. KG</div></div>
+  </div>`;
 }
 
 // ── GASTOS ──
@@ -1458,6 +1531,7 @@ window.addEventListener('online',checkForUpdate);
 
 // INIT
 populateCampoSelects();
+populateHaciendaFiltroCat();
 populateTropaFeedlotSelect();
 renderStock();
 renderHacienda(load('campo_hacienda'));
