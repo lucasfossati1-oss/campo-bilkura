@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-08-25-2">
+<meta name="app-version" content="2026-09-02-1">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -117,6 +117,27 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .h-table td{padding:9px 8px;border-bottom:1px solid #f0f0eb;white-space:nowrap;cursor:pointer}
 .h-table tbody tr.h-row:active{background:#fafaf7}
 .h-detail-cell{white-space:normal!important;cursor:default!important}
+/* FEEDLOT DON PANCHO */
+.fl-subtabs{display:flex;gap:8px;margin-bottom:12px}
+.fl-subtab{flex:1;padding:10px;font-size:13px;font-weight:600;border:1.5px solid #e5e5e0;border-radius:10px;background:#fff;color:#888;cursor:pointer;font-family:inherit}
+.fl-subtab.active{border-color:#2d6a2d;color:#2d6a2d;background:#f0f7f0}
+.dp-sector-hdr{font-size:12px;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.02em;padding:12px 4px 6px;display:flex;justify-content:space-between}
+.dp-corral-row{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid #f0f0eb;cursor:pointer;gap:8px}
+.dp-corral-row:active{background:#fafaf7}
+.dp-corral-id{font-size:13px;font-weight:700;min-width:30px;color:#444}
+.dp-corral-info{flex:1;font-size:13px;color:#555}
+.dp-corral-flags{font-size:14px;white-space:nowrap}
+.dp-maq-row{padding:10px 0;border-bottom:1px solid #f0f0eb}
+.dp-maq-row:last-child{border-bottom:none}
+.dp-maq-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;display:inline-block;margin-top:4px}
+.dp-maq-badge.ok{background:#e8f5e8;color:#1a7a1a}
+.dp-maq-badge.warn{background:#fdf3e3;color:#a06a10}
+.dp-maq-badge.bad{background:#fff0f0;color:#c0392b}
+.dp-maq-cfg{display:none;margin-top:10px;padding:10px;background:#fafaf7;border-radius:10px}
+.dp-maq-cfg.open{display:block}
+.dp-toggle-pill{display:inline-block;font-size:12px;padding:5px 12px;border-radius:20px;margin:3px 6px 3px 0;font-weight:600;cursor:pointer}
+.dp-toggle-pill.done{background:#e8f5e8;color:#1a7a1a}
+.dp-toggle-pill.pend{background:#fff0f0;color:#c0392b}
 </style>
 </head>
 <body>
@@ -126,6 +147,8 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="header-sub">BILKURA S.A. · La Pampa</div>
   <div class="sync-badge" id="sync-badge" style="display:none"></div>
 </div>
+
+<div id="dp-alert-banner" style="display:none;margin:10px 16px 0;padding:12px 14px;background:#fff0f0;border:1.5px solid #f5c2c2;color:#c0392b;border-radius:12px;font-size:13px;font-weight:600;line-height:1.5"></div>
 
 <div class="tabs">
   <button class="tab active" onclick="switchTab('stock')">📦 Stock</button>
@@ -389,15 +412,41 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 
 <!-- FEEDLOT -->
 <div id="sec-feedlot" class="section">
-  <div class="sync-info">Feedlot San Julián · Recría VQ reposición BILKURA</div>
-  <div class="corrales-grid" id="corrales-grid"></div>
-  <div id="feedlot-detail-area"></div>
-  <div class="card">
-    <div class="list-header">
-      <span class="list-title">Historial de tropas</span>
-      <span class="badge-count" id="fl-hist-count">0</span>
+  <div class="fl-subtabs">
+    <button class="fl-subtab active" id="fl-subtab-sj" onclick="flSwitchSub('sj')">🐄 San Julián</button>
+    <button class="fl-subtab" id="fl-subtab-dp" onclick="flSwitchSub('dp')">🚜 Don Pancho</button>
+  </div>
+  <div id="fl-sj-view">
+    <div class="sync-info">Feedlot San Julián · Recría VQ reposición BILKURA</div>
+    <div class="corrales-grid" id="corrales-grid"></div>
+    <div id="feedlot-detail-area"></div>
+    <div class="card">
+      <div class="list-header">
+        <span class="list-title">Historial de tropas</span>
+        <span class="badge-count" id="fl-hist-count">0</span>
+      </div>
+      <div id="fl-hist-list"><div class="empty-state">Sin tropas retiradas aún</div></div>
     </div>
-    <div id="fl-hist-list"><div class="empty-state">Sin tropas retiradas aún</div></div>
+  </div>
+  <div id="fl-dp-view" style="display:none">
+    <div class="sync-info">Feedlot Don Pancho · 42 corrales en 5 sectores</div>
+    <div class="card">
+      <div class="card-title">🔧 Maquinaria</div>
+      <div id="dp-maquinaria-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🔍 Buscar corral</div>
+      <input type="text" id="dp-buscar" placeholder="Nº de corral o nombre de tropa..." oninput="renderDpCorrales(flDpLoad())">
+    </div>
+    <div class="corrales-grid" id="dp-sectores" style="padding:4px 12px"></div>
+    <div id="dp-detail-area"></div>
+    <div class="card">
+      <div class="list-header">
+        <span class="list-title">Historial de tropas</span>
+        <span class="badge-count" id="dp-hist-count">0</span>
+      </div>
+      <div id="dp-hist-list"><div class="empty-state">Sin tropas retiradas aún</div></div>
+    </div>
   </div>
 </div>
 
@@ -446,6 +495,16 @@ const EVENTOS_RESTA=['Salida / Venta','Muerte'];
 // Tabla de equivalencia vaca (EV) por categoría, para el índice de carga animal.
 // Son valores estándar orientativos — si tu asesor técnico usa otra tabla, se puede ajustar acá.
 const EV_TABLE={'Vacas preñadas':1.0,'Vacas secas':0.9,'Vaquillonas':0.7,'Novillos':0.9,'Terneros':0.4,'Terneras':0.4,'Toros':1.3,'Vaca descarte':0.7};
+// Estructura real del Feedlot Don Pancho, tomada del plano 3D (5 sectores, 42 corrales).
+// Los corrales 29 y 30 no aparecen en el plano — a confirmar con Lucas si están de baja.
+const DP_SECTORES=[
+  {nombre:'Corrales Nuevos',ids:['N1','N2','N3','N4']},
+  {nombre:'Remodelación de Corrales',ids:['R1','R2','R3','R4']},
+  {nombre:'Bloque 5-16',ids:['5','6','7','8','9','10','11','12','13','14','15','16']},
+  {nombre:'Bloque 17-28',ids:['17','18','19','20','21','22','23','24','25','26','27','28']},
+  {nombre:'Bloque 31-40',ids:['31','32','33','34','35','36','37','38','39','40']}
+];
+const DP_CATS_MACHO=['Novillos','Terneros','Toros'];
 
 // Set today's date on all date inputs
 const today=new Date().toISOString().split('T')[0];
@@ -469,14 +528,14 @@ function switchTab(tab){
   document.getElementById('sec-'+tab).classList.add('active');
   if(tab==='stock')renderStock();
   if(tab==='compras')renderCompras(load('campo_compras'));
-  if(tab==='feedlot')renderFeedlot();
+  if(tab==='feedlot'){renderFeedlot();renderFeedlotDP();}
 }
 
 // Firebase setup
 const _fbConfig={apiKey:"AIzaSyCE_fQU5xZTVG8CvulcM4wX0nlWoggENmQ",authDomain:"campo-bilkura.firebaseapp.com",databaseURL:"https://campo-bilkura-default-rtdb.firebaseio.com",projectId:"campo-bilkura",storageBucket:"campo-bilkura.firebasestorage.app",messagingSenderId:"577573695831",appId:"1:577573695831:web:0551faa6dc6f86b31d4e12"};
 const _fbApp=firebase.initializeApp(_fbConfig);
 const _db=firebase.database();
-const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base','campo_compras','campo_hectareas'];
+const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base','campo_compras','campo_hectareas','campo_feedlot_dp'];
 
 // Sync from Firebase to localStorage on startup, then listen for changes
 function _fbKey(key){return key.replace(/_/g,'__');}
@@ -497,6 +556,7 @@ _FB_KEYS.forEach(key=>{
     if(key==='campo_stock_base')renderStock();
     if(key==='campo_compras')renderCompras(val);
     if(key==='campo_hectareas')renderStock();
+    if(key==='campo_feedlot_dp'){renderFeedlotDP();renderDpAlertBanner();}
   });
 });
 
@@ -1474,9 +1534,361 @@ function flRetirarTropa(n){
   renderFeedlot();
 }
 
+// ── FEEDLOT DON PANCHO ──
+function flDpLoad(){return loadObj('campo_feedlot_dp',{corrales:{},historial:[],intervaloService:300,maquinas:[]});}
+function flDpSave(d){save('campo_feedlot_dp',d);}
+
+// Datos iniciales de las 4 máquinas, con lo que Lucas pudo confirmar el 02/09/2026.
+// Pala Chicho y Palita Bobcat quedan "sin datos" (horasRestantesRef=null) porque no
+// hay service registrado con certeza — mejor mostrar que falta cargar el dato que
+// inventar un número y tapar un service que en realidad esté por vencer.
+(function(){
+  if(localStorage.getItem('campo_feedlot_dp')===null){
+    flDpSave({
+      corrales:{},
+      historial:[],
+      intervaloService:300,
+      maquinas:[
+        {id:'pala_ale',nombre:'Pala Ale',operario:'Alimentación',hsDia:8,horometroRef:14649,horasRestantesRef:191,fechaRef:today},
+        {id:'pala_chicho',nombre:'Pala Chicho',operario:'Desbarre',hsDia:6,horometroRef:1544,horasRestantesRef:null,fechaRef:null},
+        {id:'tractor_cassei',nombre:'Tractor Cassei 155hp',operario:'',hsDia:8,horometroRef:16070,horasRestantesRef:32,fechaRef:today},
+        {id:'bobcat',nombre:'Palita Bobcat',operario:'',hsDia:6,horometroRef:null,horasRestantesRef:null,fechaRef:null}
+      ]
+    });
+  }
+})();
+
+let dpCorralAbierto=null;
+let dpMaqCfgAbierta=null;
+
+function flSwitchSub(v){
+  document.getElementById('fl-subtab-sj').classList.toggle('active',v==='sj');
+  document.getElementById('fl-subtab-dp').classList.toggle('active',v==='dp');
+  document.getElementById('fl-sj-view').style.display=v==='sj'?'block':'none';
+  document.getElementById('fl-dp-view').style.display=v==='dp'?'block':'none';
+  if(v==='dp')renderFeedlotDP();
+}
+
+function dpDiasRestantes(m){
+  if(m.fechaRef==null||m.horasRestantesRef==null)return null;
+  const diasTr=Math.floor((new Date()-new Date(m.fechaRef))/(1000*60*60*24));
+  const horasHoy=m.horasRestantesRef-diasTr*m.hsDia;
+  return Math.round(horasHoy/m.hsDia);
+}
+
+function renderDpAlertBanner(){
+  const el=document.getElementById('dp-alert-banner');
+  if(!el)return;
+  const d=flDpLoad();
+  const urgentes=(d.maquinas||[]).map(m=>({m,dias:dpDiasRestantes(m)})).filter(x=>x.dias!=null&&x.dias<=4);
+  if(!urgentes.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='block';
+  el.innerHTML='🔧 <strong>Service próximo (Don Pancho):</strong> '+urgentes.map(x=>`${x.m.nombre} ${x.dias<0?'· vencido hace '+Math.abs(x.dias)+' día(s)':'· faltan ~'+x.dias+' día(s)'}`).join(' · ');
+}
+
+function renderFeedlotDP(){
+  const d=flDpLoad();
+  renderDpMaquinaria(d);
+  renderDpCorrales(d);
+  renderDpDetail(d);
+  const hist=d.historial||[];
+  const histCountEl=document.getElementById('dp-hist-count');
+  if(histCountEl)histCountEl.textContent=hist.length;
+  const hl=document.getElementById('dp-hist-list');
+  if(!hl)return;
+  if(!hist.length){hl.innerHTML='<div class="empty-state">Sin tropas retiradas aún</div>';return;}
+  hl.innerHTML=hist.slice().reverse().map(t=>{
+    const dias=Math.floor((new Date(t.fechaSalida)-new Date(t.fechaEntrada))/(1000*60*60*24));
+    const gmd=calcGMD(t);
+    return `<div class="entry-row">
+      <div class="entry-main">
+        <div class="entry-title">${t.nombre} · Corral ${t.corral}</div>
+        <div class="entry-sub">${fmtDate(t.fechaEntrada)} → ${fmtDate(t.fechaSalida)} · ${dias} días${gmd?' · GMD '+gmd+' kg':''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderDpMaquinaria(d){
+  const cont=document.getElementById('dp-maquinaria-list');
+  if(!cont)return;
+  cont.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <span style="font-size:12px;color:#888">Intervalo de service (todas)</span>
+    <span style="font-size:12px">
+      <input type="text" id="dp-intervalo-inp" value="${d.intervaloService||300}" inputmode="numeric" style="width:60px;padding:5px 7px;font-size:13px;display:inline-block;margin:0 4px">hs
+      <button onclick="dpGuardarIntervalo()" style="background:none;border:none;color:#2d6a2d;font-weight:600;font-size:12px;cursor:pointer">Guardar</button>
+    </span>
+  </div>`+
+  (d.maquinas||[]).map(m=>{
+    const dias=dpDiasRestantes(m);
+    let badge,badgeCls;
+    if(dias==null){badge='⚠️ Sin datos — cargar';badgeCls='warn';}
+    else if(dias<0){badge='🔴 Vencido hace '+Math.abs(dias)+' día(s)';badgeCls='bad';}
+    else if(dias<=4){badge='🔴 Faltan ~'+dias+' día(s)';badgeCls='bad';}
+    else if(dias<=10){badge='🟡 Faltan ~'+dias+' día(s)';badgeCls='warn';}
+    else{badge='🟢 Faltan ~'+dias+' día(s)';badgeCls='ok';}
+    const abierto=dpMaqCfgAbierta===m.id;
+    return `<div class="dp-maq-row">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:14px;font-weight:600">${m.nombre}${m.operario?' <span style="font-weight:400;color:#888;font-size:12px">· '+m.operario+'</span>':''}</div>
+          <div class="dp-maq-badge ${badgeCls}">${badge}</div>
+        </div>
+        <button onclick="dpToggleMaqCfg('${m.id}')" style="background:none;border:none;color:#bbb;font-size:18px;cursor:pointer">⚙️</button>
+      </div>
+      <div class="dp-maq-cfg${abierto?' open':''}" id="dp-maq-cfg-${m.id}">
+        <div class="row2">
+          <div><label style="margin-top:0;font-size:12px">Horómetro actual</label><input type="text" id="dp-maq-hor-${m.id}" value="${m.horometroRef!=null?m.horometroRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+          <div><label style="margin-top:0;font-size:12px">Horas al próximo service</label><input type="text" id="dp-maq-rest-${m.id}" value="${m.horasRestantesRef!=null?m.horasRestantesRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+        </div>
+        <label style="font-size:12px">Horas de uso por día</label>
+        <input type="text" id="dp-maq-hsdia-${m.id}" value="${m.hsDia}" inputmode="numeric" style="padding:8px 10px;font-size:14px">
+        <p style="font-size:11px;color:#888;margin-top:8px">Cargá esto cada vez que se haga un service (poné el horómetro de ese momento y "horas al próximo" = ${d.intervaloService||300}), o para corregir una estimación.</p>
+        <button class="btn btn-primary btn-sm" onclick="dpGuardarMaqConfig('${m.id}')">Guardar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function dpToggleMaqCfg(id){dpMaqCfgAbierta=dpMaqCfgAbierta===id?null:id;renderDpMaquinaria(flDpLoad());}
+function dpGuardarMaqConfig(id){
+  const hor=parseNum(document.getElementById('dp-maq-hor-'+id).value);
+  const rest=parseNum(document.getElementById('dp-maq-rest-'+id).value);
+  const hsDia=parseNum(document.getElementById('dp-maq-hsdia-'+id).value);
+  if(hsDia===null||hsDia<=0){showToast('Completá las horas de uso por día');return;}
+  const d=flDpLoad();
+  const m=d.maquinas.find(x=>x.id===id);
+  if(!m)return;
+  m.horometroRef=hor;
+  m.horasRestantesRef=rest;
+  m.hsDia=hsDia;
+  m.fechaRef=today;
+  flDpSave(d);
+  dpMaqCfgAbierta=null;
+  showToast('Datos de '+m.nombre+' actualizados ✓');
+  renderDpMaquinaria(d);
+  renderDpAlertBanner();
+}
+function dpGuardarIntervalo(){
+  const val=parseNum(document.getElementById('dp-intervalo-inp').value);
+  if(val===null||val<=0){showToast('Ingresá un intervalo válido');return;}
+  const d=flDpLoad();
+  d.intervaloService=val;
+  flDpSave(d);
+  showToast('Intervalo actualizado ✓');
+  renderDpMaquinaria(d);
+  renderDpAlertBanner();
+}
+
+function renderDpCorrales(d){
+  const cont=document.getElementById('dp-sectores');
+  if(!cont)return;
+  const buscarEl=document.getElementById('dp-buscar');
+  const q=(buscarEl?buscarEl.value:'').trim().toLowerCase();
+  let html='';
+  DP_SECTORES.forEach(sector=>{
+    const idsFiltrados=sector.ids.filter(id=>{
+      if(!q)return true;
+      const t=d.corrales[id];
+      return id.toLowerCase().includes(q)||(t&&t.nombre&&t.nombre.toLowerCase().includes(q));
+    });
+    if(!idsFiltrados.length)return;
+    const ocupados=sector.ids.filter(id=>d.corrales[id]).length;
+    html+=`<div class="dp-sector-hdr"><span>${sector.nombre}</span><span>${ocupados}/${sector.ids.length} ocupados</span></div>`;
+    html+=idsFiltrados.map(id=>{
+      const t=d.corrales[id];
+      let info,flags='';
+      if(t){
+        info=`${t.nombre} · ${t.cant} cab.`;
+        if(!t.dosis1||!t.dosis2)flags+='💉';
+        if(t.machoEntero===true)flags+='✂️';
+      } else {
+        info='<span style="color:#aaa">Vacío</span>';
+      }
+      return `<div class="dp-corral-row" onclick="dpToggleCorral('${id}')">
+        <span class="dp-corral-id">${id}</span>
+        <span class="dp-corral-info">${info}</span>
+        <span class="dp-corral-flags">${flags}</span>
+      </div>`;
+    }).join('');
+  });
+  cont.innerHTML=html||'<div class="empty-state">Sin corrales para esa búsqueda</div>';
+}
+function dpToggleCorral(id){
+  dpCorralAbierto=dpCorralAbierto===id?null:id;
+  renderFeedlotDP();
+  if(dpCorralAbierto){const el=document.getElementById('dp-detail-area');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function dpToggleMachoRow(){
+  const catEl=document.getElementById('dp-cat');
+  const row=document.getElementById('dp-macho-row');
+  if(!catEl||!row)return;
+  row.style.display=DP_CATS_MACHO.includes(catEl.value)?'block':'none';
+}
+
+function renderDpDetail(d){
+  const area=document.getElementById('dp-detail-area');
+  if(!area)return;
+  if(dpCorralAbierto===null){area.innerHTML='';return;}
+  const id=dpCorralAbierto;
+  const t=d.corrales[id];
+  if(!t){
+    area.innerHTML=`<div class="fl-detail">
+      <div class="fl-detail-hdr"><span class="fl-detail-title">Corral ${id} — Ingresar tropa</span></div>
+      <div class="fl-detail-body">
+        <label>Nombre de tropa</label>
+        <input type="text" id="dp-nombre" placeholder="Ej: Novillos Lote 3">
+        <label>Categoría</label>
+        <select id="dp-cat" onchange="dpToggleMachoRow()">${['Vaquillonas','Novillos','Terneros','Terneras','Vacas preñadas','Vacas secas','Toros','Vaca descarte'].map(c=>`<option>${c}</option>`).join('')}</select>
+        <div id="dp-macho-row" style="display:none">
+          <label>¿Entra capado o entero?</label>
+          <select id="dp-macho-entero">
+            <option value="1">Entero (falta capar)</option>
+            <option value="0">Ya viene capado</option>
+          </select>
+        </div>
+        <div class="row2">
+          <div><label>Cantidad (cab.)</label><input type="number" id="dp-cant" placeholder="0" min="0" inputmode="numeric"></div>
+          <div><label>Fecha entrada</label><input type="date" id="dp-fecha-ent" value="${today}"></div>
+        </div>
+        <label>Peso vivo inicial promedio (kg)</label>
+        <input type="text" id="dp-peso-ini" placeholder="0" inputmode="decimal">
+        <label>Observaciones</label>
+        <textarea id="dp-obs" placeholder="Origen, condición, etc..."></textarea>
+        <button class="btn btn-primary" onclick="dpIngresarTropa('${id}')" style="margin-top:14px">Ingresar al corral</button>
+        <button class="btn btn-outline" onclick="dpToggleCorral('${id}')" style="margin-top:8px">Cancelar</button>
+      </div>
+    </div>`;
+    dpToggleMachoRow();
+    return;
+  }
+  const dias=diasEncierro(t.fechaEntrada);
+  const gmd=calcGMD(t);
+  const pAct=pesoActual(t);
+  const ganTotal=t.pesajes&&t.pesajes.length?((pAct-t.pesoInicial)*t.cant).toFixed(0):null;
+  const pesajesHtml=t.pesajes&&t.pesajes.length
+    ?t.pesajes.map((p,i)=>`<div class="pesaje-item">
+        <span>${fmtDate(p.fecha)} · ${p.peso} kg/cab</span>
+        <button onclick="dpDeletePesaje('${id}',${i})" style="background:none;border:none;color:#ccc;cursor:pointer;font-size:18px;padding:0 2px">×</button>
+      </div>`).join('')
+    :'<div style="font-size:13px;color:#aaa;padding:6px 0">Sin pesajes registrados</div>';
+  const esMacho=DP_CATS_MACHO.includes(t.cat);
+  let protocoloHtml=`<div style="margin-top:14px;font-size:13px;font-weight:600;color:#444;margin-bottom:6px">Protocolo de arribo</div>
+    <span class="dp-toggle-pill ${t.dosis1?'done':'pend'}" onclick="dpToggleDosis('${id}',1)">Dosis 1 ${t.dosis1?'✓':'⏳'}</span>
+    <span class="dp-toggle-pill ${t.dosis2?'done':'pend'}" onclick="dpToggleDosis('${id}',2)">Dosis 2 ${t.dosis2?'✓':'⏳'}</span>`;
+  if(esMacho){
+    if(t.machoEntero===true){
+      protocoloHtml+=`<div style="margin-top:10px"><span class="dp-toggle-pill pend">⚠️ Falta capar</span></div>
+      <button class="btn btn-outline btn-sm" onclick="dpMarcarCapado('${id}')">Marcar como capado hoy</button>`;
+    } else if(t.capadoFecha){
+      protocoloHtml+=`<div style="margin-top:10px;font-size:12px;color:#888">Capado el ${fmtDate(t.capadoFecha)}</div>`;
+    } else {
+      protocoloHtml+=`<div style="margin-top:10px;font-size:12px;color:#888">Ingresó ya capado</div>`;
+    }
+  }
+  area.innerHTML=`<div class="fl-detail">
+    <div class="fl-detail-hdr">
+      <span class="fl-detail-title">Corral ${id} · ${t.nombre}</span>
+      <span style="font-size:12px;opacity:.8">${t.cat}</span>
+    </div>
+    <div class="fl-detail-body">
+      <div class="stat-row"><span class="stat-label">Cabezas</span><span class="stat-val">${t.cant}</span></div>
+      <div class="stat-row"><span class="stat-label">Fecha entrada</span><span class="stat-val">${fmtDate(t.fechaEntrada)}</span></div>
+      <div class="stat-row"><span class="stat-label">Días de encierro</span><span class="stat-val">${dias} días</span></div>
+      <div class="stat-row"><span class="stat-label">Peso inicial prom.</span><span class="stat-val">${t.pesoInicial} kg/cab</span></div>
+      <div class="stat-row"><span class="stat-label">Último peso prom.</span><span class="stat-val">${pAct} kg/cab</span></div>
+      <div class="stat-row"><span class="stat-label">GMD</span><span class="stat-val" style="color:${gmd&&Number(gmd)>=0?'#2d6a2d':'#c0392b'}">${gmd!=null?gmd+' kg/día/cab':'— (sin pesajes)'}</span></div>
+      ${ganTotal!=null?`<div class="stat-row"><span class="stat-label">Ganancia total tropa</span><span class="stat-val">${Number(ganTotal)>=0?'+':''}${ganTotal} kg</span></div>`:''}
+      ${t.obs?`<div class="stat-row"><span class="stat-label">Obs.</span><span class="stat-val" style="font-weight:400;font-size:13px">${t.obs}</span></div>`:''}
+      ${protocoloHtml}
+      <div style="margin-top:14px;font-size:13px;font-weight:600;color:#444;margin-bottom:6px">Historial de pesajes</div>
+      ${pesajesHtml}
+      <div class="row2" style="margin-top:12px">
+        <div><label style="margin-top:0">Nuevo peso (kg/cab)</label><input type="text" id="dp-nuevo-peso" placeholder="0" inputmode="decimal"></div>
+        <div><label style="margin-top:0">Fecha</label><input type="date" id="dp-nuevo-fecha" value="${today}"></div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="dpRegistrarPesaje('${id}')">Registrar pesaje</button>
+      <button class="btn btn-outline" onclick="dpRetirarTropa('${id}')" style="margin-top:8px;color:#c0392b;border-color:#c0392b">Retirar tropa del corral</button>
+      <button class="btn btn-outline" onclick="dpToggleCorral('${id}')" style="margin-top:8px">Cerrar</button>
+    </div>
+  </div>`;
+}
+
+function dpIngresarTropa(id){
+  const nombre=document.getElementById('dp-nombre').value.trim();
+  const cat=document.getElementById('dp-cat').value;
+  const cant=document.getElementById('dp-cant').value;
+  const fecha=document.getElementById('dp-fecha-ent').value;
+  const pesoRaw=document.getElementById('dp-peso-ini').value;
+  const peso=parseNum(pesoRaw);
+  const obs=document.getElementById('dp-obs').value;
+  if(!nombre||!cant||!fecha||peso===null){showToast('Completá todos los campos obligatorios');return;}
+  let machoEntero=null;
+  if(DP_CATS_MACHO.includes(cat)){
+    machoEntero=document.getElementById('dp-macho-entero').value==='1';
+  }
+  const d=flDpLoad();
+  d.corrales[id]={id:Date.now(),corral:id,nombre,cat,cant:Number(cant),fechaEntrada:fecha,pesoInicial:peso,pesajes:[],obs,dosis1:false,dosis2:false,machoEntero,capadoFecha:null};
+  flDpSave(d);
+  showToast('Tropa ingresada al corral '+id+' ✓');
+  renderFeedlotDP();
+}
+function dpRegistrarPesaje(id){
+  const pesoRaw=document.getElementById('dp-nuevo-peso').value;
+  const peso=parseNum(pesoRaw);
+  const fecha=document.getElementById('dp-nuevo-fecha').value;
+  if(peso===null||!fecha){showToast('Completá peso y fecha');return;}
+  const d=flDpLoad();
+  if(!d.corrales[id])return;
+  if(!d.corrales[id].pesajes)d.corrales[id].pesajes=[];
+  d.corrales[id].pesajes.push({fecha,peso});
+  flDpSave(d);
+  showToast('Pesaje registrado ✓');
+  renderFeedlotDP();
+}
+function dpDeletePesaje(id,idx){
+  if(!confirm('¿Borrar este pesaje?'))return;
+  const d=flDpLoad();
+  if(!d.corrales[id]||!d.corrales[id].pesajes)return;
+  d.corrales[id].pesajes.splice(idx,1);
+  flDpSave(d);
+  renderFeedlotDP();
+}
+function dpToggleDosis(id,n){
+  const d=flDpLoad();
+  const t=d.corrales[id];
+  if(!t)return;
+  if(n===1)t.dosis1=!t.dosis1;else t.dosis2=!t.dosis2;
+  flDpSave(d);
+  renderFeedlotDP();
+}
+function dpMarcarCapado(id){
+  const d=flDpLoad();
+  const t=d.corrales[id];
+  if(!t)return;
+  t.machoEntero=false;
+  t.capadoFecha=today;
+  flDpSave(d);
+  showToast('Marcado como capado ✓');
+  renderFeedlotDP();
+}
+function dpRetirarTropa(id){
+  if(!confirm('¿Retirar la tropa del Corral '+id+'? Se archiva en el historial.'))return;
+  const d=flDpLoad();
+  const t=d.corrales[id];
+  if(!t)return;
+  t.fechaSalida=today;
+  if(!d.historial)d.historial=[];
+  d.historial.push(t);
+  d.corrales[id]=null;
+  flDpSave(d);
+  dpCorralAbierto=null;
+  showToast('Tropa retirada y archivada ✓');
+  renderFeedlotDP();
+}
+
 // ── EXPORTAR / IMPORTAR ──
 function exportarDatos(){
-  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list','campo_compras','campo_hectareas'];
+  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list','campo_compras','campo_hectareas','campo_feedlot_dp'];
   const backup={};
   keys.forEach(k=>{const v=localStorage.getItem(k);if(v)backup[k]=JSON.parse(v);});
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
@@ -1540,6 +1952,7 @@ renderLluvias(load('campo_lluvias'));
 renderTraslados(load('campo_traslados'));
 renderCompras(load('campo_compras'));
 renderVencimientosDraft();
+renderDpAlertBanner();
 checkForUpdate();
 updateSyncBadge();
 retryPendingSync();
