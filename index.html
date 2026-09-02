@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-09-02-1">
+<meta name="app-version" content="2026-09-02-2">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -146,6 +146,11 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <h1>📋 Registro de Campo</h1>
   <div class="header-sub">BILKURA S.A. · La Pampa</div>
   <div class="sync-badge" id="sync-badge" style="display:none"></div>
+  <div id="operario-login-link" style="font-size:12px;color:#2d6a2d;cursor:pointer;margin-top:6px" onclick="abrirLoginOperario()">🔒 Ingresar como operario</div>
+  <div id="operario-activo-banner" style="display:none;align-items:center;justify-content:space-between;font-size:12px;color:#2d6a2d;margin-top:6px;background:#f0f7f0;padding:6px 10px;border-radius:8px">
+    <span>👷 <strong id="operario-activo-nombre"></strong></span>
+    <button onclick="logoutOperario()" style="background:none;border:none;color:#c0392b;font-weight:600;font-size:12px;cursor:pointer">Salir</button>
+  </div>
 </div>
 
 <div id="dp-alert-banner" style="display:none;margin:10px 16px 0;padding:12px 14px;background:#fff0f0;border:1.5px solid #f5c2c2;color:#c0392b;border-radius:12px;font-size:13px;font-weight:600;line-height:1.5"></div>
@@ -452,6 +457,18 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 
 <div class="toast" id="toast"></div>
 
+<div id="operario-login-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1500;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%">
+    <div class="card-title">👷 Ingresar como operario</div>
+    <label style="margin-top:0">¿Quién sos?</label>
+    <select id="op-login-nombre"></select>
+    <label>PIN</label>
+    <input type="password" id="op-login-pin" inputmode="numeric" placeholder="••••" maxlength="4">
+    <button class="btn btn-primary" onclick="loginOperario()">Ingresar</button>
+    <button class="btn btn-outline" onclick="cerrarLoginOperario()" style="margin-top:8px">Cancelar</button>
+  </div>
+</div>
+
 <script>
 let CAMPOS=loadObj('campo_campos_list',['El Sermon Chico','San Julian','Don Damaso','La Alegria','Feedlot Don Pancho']);
 // Migración: renombrar Las Flores → La Alegria
@@ -505,6 +522,15 @@ const DP_SECTORES=[
   {nombre:'Bloque 31-40',ids:['31','32','33','34','35','36','37','38','39','40']}
 ];
 const DP_CATS_MACHO=['Novillos','Terneros','Toros'];
+// Operarios con acceso restringido (solo Maquinaria + Corrales de Don Pancho).
+// El PIN acá NO es la barrera de seguridad real — esa la ponen las reglas de Firebase
+// según si hay sesión anónima iniciada o no. Esto es solo para identificar quién es quién.
+const DP_OPERARIOS=[
+  {nombre:'Maximiliano "Chicho" Romero',pin:'1001'},
+  {nombre:'Alexander Sosa',pin:'1002'},
+  {nombre:'Dino Mirazo',pin:'1003'},
+  {nombre:'Facundo Romero',pin:'1004'}
+];
 
 // Set today's date on all date inputs
 const today=new Date().toISOString().split('T')[0];
@@ -1662,6 +1688,7 @@ function dpGuardarMaqConfig(id){
   m.horasRestantesRef=rest;
   m.hsDia=hsDia;
   m.fechaRef=today;
+  m.actualizadoPor=operarioActivo()||null;
   flDpSave(d);
   dpMaqCfgAbierta=null;
   showToast('Datos de '+m.nombre+' actualizados ✓');
@@ -1767,7 +1794,7 @@ function renderDpDetail(d){
   const ganTotal=t.pesajes&&t.pesajes.length?((pAct-t.pesoInicial)*t.cant).toFixed(0):null;
   const pesajesHtml=t.pesajes&&t.pesajes.length
     ?t.pesajes.map((p,i)=>`<div class="pesaje-item">
-        <span>${fmtDate(p.fecha)} · ${p.peso} kg/cab</span>
+        <span>${fmtDate(p.fecha)} · ${p.peso} kg/cab${p.por?' · '+p.por.split(' ')[0]:''}</span>
         <button onclick="dpDeletePesaje('${id}',${i})" style="background:none;border:none;color:#ccc;cursor:pointer;font-size:18px;padding:0 2px">×</button>
       </div>`).join('')
     :'<div style="font-size:13px;color:#aaa;padding:6px 0">Sin pesajes registrados</div>';
@@ -1840,7 +1867,7 @@ function dpRegistrarPesaje(id){
   const d=flDpLoad();
   if(!d.corrales[id])return;
   if(!d.corrales[id].pesajes)d.corrales[id].pesajes=[];
-  d.corrales[id].pesajes.push({fecha,peso});
+  d.corrales[id].pesajes.push({fecha,peso,por:operarioActivo()||null});
   flDpSave(d);
   showToast('Pesaje registrado ✓');
   renderFeedlotDP();
@@ -1884,6 +1911,54 @@ function dpRetirarTropa(id){
   dpCorralAbierto=null;
   showToast('Tropa retirada y archivada ✓');
   renderFeedlotDP();
+}
+
+// ── LOGIN OPERARIOS (acceso restringido a Maquinaria + Corrales de Don Pancho) ──
+function populateOperarioSelect(){
+  const sel=document.getElementById('op-login-nombre');
+  if(!sel)return;
+  sel.innerHTML=DP_OPERARIOS.map(o=>`<option>${o.nombre}</option>`).join('');
+}
+function abrirLoginOperario(){document.getElementById('operario-login-modal').style.display='flex';}
+function cerrarLoginOperario(){
+  document.getElementById('operario-login-modal').style.display='none';
+  document.getElementById('op-login-pin').value='';
+}
+async function loginOperario(){
+  const nombre=document.getElementById('op-login-nombre').value;
+  const pin=document.getElementById('op-login-pin').value.trim();
+  const op=DP_OPERARIOS.find(o=>o.nombre===nombre);
+  if(!op||op.pin!==pin){showToast('PIN incorrecto');return;}
+  try{
+    await firebase.auth().signInAnonymously();
+  }catch(e){
+    console.warn('Error de login anónimo:',e);
+    showToast('No se pudo iniciar sesión — revisá la conexión');
+    return;
+  }
+  localStorage.setItem('campo_operario_activo',nombre);
+  cerrarLoginOperario();
+  aplicarModoOperario();
+  showToast('Hola, '+nombre.split(' ')[0]+' ✓');
+}
+function logoutOperario(){
+  firebase.auth().signOut().catch(()=>{});
+  localStorage.removeItem('campo_operario_activo');
+  location.reload();
+}
+function operarioActivo(){return localStorage.getItem('campo_operario_activo');}
+function aplicarModoOperario(){
+  const nombre=operarioActivo();
+  if(!nombre)return;
+  document.querySelectorAll('.tab').forEach(b=>{if(!b.textContent.includes('Feedlot'))b.style.display='none';});
+  document.getElementById('operario-login-link').style.display='none';
+  const banner=document.getElementById('operario-activo-banner');
+  banner.style.display='flex';
+  document.getElementById('operario-activo-nombre').textContent=nombre;
+  const subtabs=document.querySelector('.fl-subtabs');
+  if(subtabs)subtabs.style.display='none';
+  switchTab('feedlot');
+  flSwitchSub('dp');
 }
 
 // ── EXPORTAR / IMPORTAR ──
@@ -1953,6 +2028,8 @@ renderTraslados(load('campo_traslados'));
 renderCompras(load('campo_compras'));
 renderVencimientosDraft();
 renderDpAlertBanner();
+populateOperarioSelect();
+aplicarModoOperario();
 checkForUpdate();
 updateSyncBadge();
 retryPendingSync();
