@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Campo">
 <meta name="application-name" content="Campo">
 <meta name="theme-color" content="#2d6a2d">
-<meta name="app-version" content="2026-09-02-3">
+<meta name="app-version" content="2026-09-03-1">
 <title>Campo · BILKURA</title>
 <link rel="apple-touch-icon" href="icon2.png">
 <link rel="manifest" href="manifest.json">
@@ -1602,6 +1602,13 @@ function dpDiasRestantes(m){
   const horasHoy=m.horasRestantesRef-diasTr*m.hsDia;
   return Math.round(horasHoy/m.hsDia);
 }
+// Horómetro estimado a hoy: como no hay lectura en vivo, lo hacemos avanzar solo
+// según las hs/día cargadas — se corrige solo cada vez que se registra un service.
+function dpHorometroHoy(m){
+  if(m.fechaRef==null||m.horometroRef==null)return null;
+  const diasTr=Math.floor((new Date()-new Date(m.fechaRef))/(1000*60*60*24));
+  return Math.round(m.horometroRef+diasTr*m.hsDia);
+}
 
 function renderDpAlertBanner(){
   const el=document.getElementById('dp-alert-banner');
@@ -1611,6 +1618,34 @@ function renderDpAlertBanner(){
   if(!urgentes.length){el.style.display='none';el.innerHTML='';return;}
   el.style.display='block';
   el.innerHTML='🔧 <strong>Service próximo (Don Pancho):</strong> '+urgentes.map(x=>`${x.m.nombre} ${x.dias<0?'· vencido hace '+Math.abs(x.dias)+' día(s)':'· faltan ~'+x.dias+' día(s)'}`).join(' · ');
+  dpNotificarUrgentes(urgentes);
+}
+// Notificación real del celular/navegador cuando falta poco para un service.
+// OJO: esto solo dispara mientras alguien tiene la app abierta (o la abre y la
+// detecta) — no es un push que llegue con la app cerrada. Avisar 1 vez por
+// máquina por día para no ser invasivo.
+function pedirPermisoNotificaciones(){
+  if(!('Notification' in window)){showToast('Este navegador no soporta notificaciones');return;}
+  Notification.requestPermission().then(p=>{
+    showToast(p==='granted'?'Notificaciones activadas ✓':'No se activaron las notificaciones');
+    renderDpMaquinaria(flDpLoad());
+    renderDpAlertBanner();
+  });
+}
+function dpNotificarUrgentes(urgentes){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const yaNotificado=loadObj('campo_dp_notificados',{});
+  let huboNueva=false;
+  urgentes.forEach(x=>{
+    if(yaNotificado[x.m.id]!==today){
+      try{
+        new Notification('🔧 Service próximo — Don Pancho',{body:x.m.nombre+(x.dias<0?' · vencido hace '+Math.abs(x.dias)+' día(s)':' · faltan ~'+x.dias+' día(s)')});
+      }catch(e){/* algunos navegadores móviles no dejan crear Notification directo, ignoramos */}
+      yaNotificado[x.m.id]=today;
+      huboNueva=true;
+    }
+  });
+  if(huboNueva)localStorage.setItem('campo_dp_notificados',JSON.stringify(yaNotificado));
 }
 
 function renderFeedlotDP(){
@@ -1639,7 +1674,12 @@ function renderFeedlotDP(){
 function renderDpMaquinaria(d){
   const cont=document.getElementById('dp-maquinaria-list');
   if(!cont)return;
-  cont.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+  const notifBtn=('Notification' in window && Notification.permission==='default')
+    ?`<div style="text-align:right;margin-bottom:8px"><button onclick="pedirPermisoNotificaciones()" style="background:none;border:none;color:#2d6a2d;font-weight:600;font-size:12px;cursor:pointer">🔔 Activar notificaciones en este celular</button></div>`
+    :('Notification' in window && Notification.permission==='denied'
+      ?`<div style="text-align:right;margin-bottom:8px;font-size:11px;color:#aaa">🔕 Notificaciones bloqueadas en este celular</div>`
+      :'');
+  cont.innerHTML=notifBtn+`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
     <span style="font-size:12px;color:#888">Intervalo de service (todas)</span>
     <span style="font-size:12px">
       <input type="text" id="dp-intervalo-inp" value="${d.intervaloService||300}" inputmode="numeric" style="width:60px;padding:5px 7px;font-size:13px;display:inline-block;margin:0 4px">hs
@@ -1647,7 +1687,9 @@ function renderDpMaquinaria(d){
     </span>
   </div>`+
   (d.maquinas||[]).map(m=>{
+    if(!m.servicios)m.servicios=[];
     const dias=dpDiasRestantes(m);
+    const horHoy=dpHorometroHoy(m);
     let badge,badgeCls;
     if(dias==null){badge='⚠️ Sin datos — cargar';badgeCls='warn';}
     else if(dias<0){badge='🔴 Vencido hace '+Math.abs(dias)+' día(s)';badgeCls='bad';}
@@ -1655,28 +1697,82 @@ function renderDpMaquinaria(d){
     else if(dias<=10){badge='🟡 Faltan ~'+dias+' día(s)';badgeCls='warn';}
     else{badge='🟢 Faltan ~'+dias+' día(s)';badgeCls='ok';}
     const abierto=dpMaqCfgAbierta===m.id;
+    const serviciosHtml=m.servicios.length
+      ?m.servicios.slice().reverse().map((s)=>{
+          const idxReal=m.servicios.indexOf(s);
+          return `<div class="pesaje-item" style="display:block;padding:8px 0">
+            <div style="display:flex;justify-content:space-between">
+              <span>${fmtDate(s.fecha)} · ${s.horometro}hs${s.por?' · '+s.por.split(' ')[0]:''}</span>
+              <button onclick="dpDeleteServicio('${m.id}',${idxReal})" style="background:none;border:none;color:#ccc;cursor:pointer;font-size:16px;padding:0 2px">×</button>
+            </div>
+            ${s.notas?`<div style="color:#666;font-size:12px;margin-top:2px">${s.notas}</div>`:''}
+          </div>`;
+        }).join('')
+      :'<div style="font-size:12px;color:#aaa;padding:4px 0">Sin services registrados</div>';
     return `<div class="dp-maq-row">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
           <div style="font-size:14px;font-weight:600">${m.nombre}${m.operario?' <span style="font-weight:400;color:#888;font-size:12px">· '+m.operario+'</span>':''}</div>
           <div class="dp-maq-badge ${badgeCls}">${badge}</div>
+          ${horHoy!=null?`<div style="font-size:11px;color:#888;margin-top:3px">Horómetro estimado hoy: ~${fmtNum(horHoy)}hs</div>`:''}
         </div>
         <button onclick="dpToggleMaqCfg('${m.id}')" style="background:none;border:none;color:#bbb;font-size:18px;cursor:pointer">⚙️</button>
       </div>
       <div class="dp-maq-cfg${abierto?' open':''}" id="dp-maq-cfg-${m.id}">
+        <div style="font-size:12px;font-weight:600;color:#444">🛠 Registrar service realizado</div>
         <div class="row2">
-          <div><label style="margin-top:0;font-size:12px">Horómetro actual</label><input type="text" id="dp-maq-hor-${m.id}" value="${m.horometroRef!=null?m.horometroRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
-          <div><label style="margin-top:0;font-size:12px">Horas al próximo service</label><input type="text" id="dp-maq-rest-${m.id}" value="${m.horasRestantesRef!=null?m.horasRestantesRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+          <div><label style="margin-top:0;font-size:12px">Horómetro del service</label><input type="text" id="dp-maq-serv-hor-${m.id}" placeholder="0" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+          <div><label style="margin-top:0;font-size:12px">Fecha</label><input type="date" id="dp-maq-serv-fecha-${m.id}" value="${today}" style="padding:8px 10px;font-size:14px"></div>
         </div>
-        <label style="font-size:12px">Horas de uso por día</label>
-        <input type="text" id="dp-maq-hsdia-${m.id}" value="${m.hsDia}" inputmode="numeric" style="padding:8px 10px;font-size:14px">
-        <p style="font-size:11px;color:#888;margin-top:8px">Cargá esto cada vez que se haga un service (poné el horómetro de ese momento y "horas al próximo" = ${d.intervaloService||300}), o para corregir una estimación.</p>
-        <button class="btn btn-primary btn-sm" onclick="dpGuardarMaqConfig('${m.id}')">Guardar</button>
+        <label style="font-size:12px">¿Qué se le hizo?</label>
+        <textarea id="dp-maq-serv-notas-${m.id}" placeholder="Ej: cambio de aceite, filtro de aire y filtro de gasoil" style="min-height:50px;font-size:14px"></textarea>
+        <button class="btn btn-primary btn-sm" onclick="dpRegistrarService('${m.id}')">Guardar service</button>
+        <div style="margin-top:14px;font-size:12px;font-weight:600;color:#444">Historial de services</div>
+        ${serviciosHtml}
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e5e5e0">
+          <div style="font-size:12px;font-weight:600;color:#444">Corregir estimación (sin registrar service)</div>
+          <div class="row2">
+            <div><label style="margin-top:0;font-size:12px">Horómetro actual</label><input type="text" id="dp-maq-hor-${m.id}" value="${m.horometroRef!=null?m.horometroRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+            <div><label style="margin-top:0;font-size:12px">Horas al próximo service</label><input type="text" id="dp-maq-rest-${m.id}" value="${m.horasRestantesRef!=null?m.horasRestantesRef:''}" inputmode="numeric" style="padding:8px 10px;font-size:14px"></div>
+          </div>
+          <label style="font-size:12px">Horas de uso por día</label>
+          <input type="text" id="dp-maq-hsdia-${m.id}" value="${m.hsDia}" inputmode="numeric" style="padding:8px 10px;font-size:14px">
+          <p style="font-size:11px;color:#888;margin-top:8px">Usá esto solo para corregir un dato mal cargado — para un service real, usá "Registrar service" arriba, así queda anotado qué se hizo.</p>
+          <button class="btn btn-outline btn-sm" onclick="dpGuardarMaqConfig('${m.id}')">Guardar corrección</button>
+        </div>
       </div>
     </div>`;
   }).join('');
 }
 function dpToggleMaqCfg(id){dpMaqCfgAbierta=dpMaqCfgAbierta===id?null:id;renderDpMaquinaria(flDpLoad());}
+function dpRegistrarService(id){
+  const hor=parseNum(document.getElementById('dp-maq-serv-hor-'+id).value);
+  const fecha=document.getElementById('dp-maq-serv-fecha-'+id).value;
+  const notas=document.getElementById('dp-maq-serv-notas-'+id).value.trim();
+  if(hor===null||!fecha){showToast('Completá el horómetro y la fecha del service');return;}
+  const d=flDpLoad();
+  const m=d.maquinas.find(x=>x.id===id);
+  if(!m)return;
+  if(!m.servicios)m.servicios=[];
+  m.servicios.push({fecha,horometro:hor,notas:notas||null,por:operarioActivo()||null});
+  m.horometroRef=hor;
+  m.horasRestantesRef=d.intervaloService||300;
+  m.fechaRef=fecha;
+  m.actualizadoPor=operarioActivo()||null;
+  flDpSave(d);
+  showToast('Service registrado ✓');
+  renderDpMaquinaria(d);
+  renderDpAlertBanner();
+}
+function dpDeleteServicio(id,idx){
+  if(!confirm('¿Borrar este service del historial?'))return;
+  const d=flDpLoad();
+  const m=d.maquinas.find(x=>x.id===id);
+  if(!m||!m.servicios)return;
+  m.servicios.splice(idx,1);
+  flDpSave(d);
+  renderDpMaquinaria(d);
+}
 function dpGuardarMaqConfig(id){
   const hor=parseNum(document.getElementById('dp-maq-hor-'+id).value);
   const rest=parseNum(document.getElementById('dp-maq-rest-'+id).value);
