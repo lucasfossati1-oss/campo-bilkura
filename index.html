@@ -201,25 +201,25 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <input type="date" id="h-fecha">
     <div class="row2">
       <div><label>Categoría</label>
-      <select id="h-cat">
-        <option>Vacas preñadas</option><option>Vacas secas</option><option>Vaquillonas</option><option>Novillos</option><option>Terneros</option><option>Terneras</option><option>Toros</option><option>Vaca descarte</option>
-      </select></div>
+      <select id="h-cat"></select></div>
       <div><label>Cantidad</label>
       <input type="number" id="h-cant" placeholder="0" min="0" inputmode="numeric"></div>
     </div>
     <div class="row2">
       <div><label>Evento</label>
       <select id="h-evento" onchange="toggleRecatDestino()">
-        <option>Entrada</option><option>Salida / Venta</option><option>Muerte</option><option>Parto</option><option>Recategorización</option><option>Tacto</option><option>Vacunación</option><option>Sanidad</option><option>Pesada</option><option>Otro</option>
+        <option>Entrada</option><option>Salida / Venta</option><option>Muerte</option><option>Parto</option><option>Recategorización</option><option>Traslado interno</option><option>Tacto</option><option>Vacunación</option><option>Sanidad</option><option>Pesada</option><option>Otro</option>
       </select></div>
       <div><label>Peso prom. (kg)</label>
       <input type="text" id="h-peso" placeholder="—" inputmode="decimal"></div>
     </div>
     <div id="h-recat-row" style="display:none">
       <label>Categoría destino</label>
-      <select id="h-cat-destino">
-        <option>Vacas preñadas</option><option>Vacas secas</option><option>Vaquillonas</option><option>Novillos</option><option>Terneros</option><option>Terneras</option><option>Toros</option><option>Vaca descarte</option>
-      </select>
+      <select id="h-cat-destino"></select>
+    </div>
+    <div id="h-traslado-row" style="display:none">
+      <label>Campo destino</label>
+      <select id="h-campo-destino"><option value="">— Seleccioná —</option></select>
     </div>
     <label>Vincular a tropa del Feedlot</label>
     <select id="h-tropa-feedlot" onchange="onSelectTropaFeedlot()">
@@ -238,6 +238,9 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     </select>
     <label>Observaciones</label>
     <textarea id="h-obs" placeholder="Opcional..."></textarea>
+    <label>Adjuntar archivo (ej: caravanas, PDF/Excel/CSV — opcional, máx. 2 MB)</label>
+    <input type="file" id="h-archivo-file" accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onchange="onHArchivoChange()">
+    <div id="h-archivo-info" style="font-size:12.5px;color:#666;margin-top:4px"></div>
     <button class="btn btn-primary" id="h-btn" onclick="saveHacienda()">Guardar registro</button>
     <button class="btn btn-outline" id="h-cancel" style="display:none;margin-top:8px" onclick="cancelEdit('h')">Cancelar edición</button>
   </div>
@@ -328,9 +331,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <input type="date" id="t-fecha">
     <div class="row2">
       <div><label>Categoría</label>
-      <select id="t-cat">
-        <option>Vacas preñadas</option><option>Vacas secas</option><option>Vaquillonas</option><option>Novillos</option><option>Terneros</option><option>Terneras</option><option>Toros</option><option>Vaca descarte</option>
-      </select></div>
+      <select id="t-cat"></select></div>
       <div><label>Cantidad</label>
       <input type="number" id="t-cant" placeholder="0" min="0" inputmode="numeric"></div>
     </div>
@@ -365,9 +366,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     </div>
     <div class="row2">
       <div><label>Categoría</label>
-      <select id="c-cat">
-        <option>Vacas preñadas</option><option>Vacas secas</option><option>Vaquillonas</option><option>Novillos</option><option>Terneros</option><option>Terneras</option><option>Toros</option><option>Vaca descarte</option>
-      </select></div>
+      <select id="c-cat"></select></div>
       <div><label>Cabezas</label><input type="number" id="c-cabezas" placeholder="0" min="0" inputmode="numeric"></div>
     </div>
     <div class="row2">
@@ -479,7 +478,7 @@ let CAMPOS=loadObj('campo_campos_list',['El Sermon Chico','San Julian','Don Dama
 })();
 function saveCampos(){save('campo_campos_list',CAMPOS);}
 function populateCampoSelects(){
-  [['h-campo','— Sin campo —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —'],['c-campo','— Seleccioná —'],['h-filtro-campo','Todas las unidades']].forEach(([id,lbl])=>{
+  [['h-campo','— Sin campo —'],['h-campo-destino','— Seleccioná —'],['l-sector','— Sin especificar —'],['t-origen','— Seleccioná —'],['t-destino','— Seleccioná —'],['c-campo','— Seleccioná —'],['h-filtro-campo','Todas las unidades']].forEach(([id,lbl])=>{
     const sel=document.getElementById(id);if(!sel)return;
     const prev=sel.value;
     sel.innerHTML=`<option value="">${lbl}</option>`+CAMPOS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
@@ -490,29 +489,40 @@ function populateHaciendaFiltroCat(){
   const prev=sel.value;
   sel.innerHTML=`<option value="">Todas las categorías</option>`+CATS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
 }
+// Selects que siempre deben reflejar CATS (categorías de hacienda), para no repetir la lista a mano en cada uno.
+function populateCategoriaSelects(){
+  ['h-cat','h-cat-destino','t-cat','c-cat'].forEach(id=>{
+    const sel=document.getElementById(id);if(!sel)return;
+    const prev=sel.value;
+    sel.innerHTML=CATS.map(c=>`<option${c===prev?' selected':''}>${c}</option>`).join('');
+  });
+}
 function limpiarFiltroHacienda(){
   document.getElementById('h-filtro-campo').value='';
   document.getElementById('h-filtro-cat').value='';
   renderHacienda(load('campo_hacienda'));
 }
 const editingId={h:null,g:null,l:null,t:null};
+// Estado del archivo adjunto (caravanas, etc.) en el form de Hacienda — ver _FB_KEYS/campo_hacienda_archivos.
+let _hArchivoNuevo=null; // {nombre,tipo,size,dataUrl} recién elegido, pendiente de guardar
+let _hArchivoAccion=null; // 'quitar' si el usuario pidió sacar el archivo existente al editar
 
 function cancelEdit(sec){
   editingId[sec]=null;
   const labels={h:'Guardar registro',g:'Guardar',l:'Guardar',t:'Guardar traslado'};
   document.getElementById(sec+'-btn').textContent=labels[sec];
   document.getElementById(sec+'-cancel').style.display='none';
-  if(sec==='h'){document.getElementById('h-cant').value='';document.getElementById('h-peso').value='';document.getElementById('h-obs').value='';document.getElementById('h-nombre').value='';document.getElementById('h-tropa-feedlot').value='';document.getElementById('h-evento').value='Entrada';toggleRecatDestino();}
+  if(sec==='h'){document.getElementById('h-cant').value='';document.getElementById('h-peso').value='';document.getElementById('h-obs').value='';document.getElementById('h-nombre').value='';document.getElementById('h-tropa-feedlot').value='';document.getElementById('h-campo-destino').value='';document.getElementById('h-evento').value='Entrada';toggleRecatDestino();_hArchivoNuevo=null;_hArchivoAccion=null;document.getElementById('h-archivo-file').value='';renderHArchivoInfo();}
   if(sec==='g'){document.getElementById('g-importe').value='';document.getElementById('g-desc').value='';}
   if(sec==='l'){document.getElementById('l-mm').value='';document.getElementById('l-obs').value='';}
   if(sec==='t'){document.getElementById('t-cant').value='';document.getElementById('t-peso').value='';document.getElementById('t-obs').value='';document.getElementById('t-origen').value='';document.getElementById('t-destino').value='';document.getElementById('t-warn').style.display='none';}
 }
-const CATS=['Vacas preñadas','Vacas secas','Vaquillonas','Novillos','Terneros','Terneras','Toros','Vaca descarte'];
+const CATS=['Vacas preñadas','Vacas secas','Vaquillonas','Vaquillona Preñada','Novillos','Terneros','Terneras','Toros','Vaca descarte'];
 const EVENTOS_SUMA=['Entrada','Parto'];
 const EVENTOS_RESTA=['Salida / Venta','Muerte'];
 // Tabla de equivalencia vaca (EV) por categoría, para el índice de carga animal.
 // Son valores estándar orientativos — si tu asesor técnico usa otra tabla, se puede ajustar acá.
-const EV_TABLE={'Vacas preñadas':1.0,'Vacas secas':0.9,'Vaquillonas':0.7,'Novillos':0.9,'Terneros':0.4,'Terneras':0.4,'Toros':1.3,'Vaca descarte':0.7};
+const EV_TABLE={'Vacas preñadas':1.0,'Vacas secas':0.9,'Vaquillonas':0.7,'Vaquillona Preñada':0.8,'Novillos':0.9,'Terneros':0.4,'Terneras':0.4,'Toros':1.3,'Vaca descarte':0.7};
 // Estructura real del Feedlot Don Pancho, tomada del plano 3D (5 sectores, 42 corrales).
 // Los corrales 29 y 30 no aparecen en el plano — a confirmar con Lucas si están de baja.
 const DP_SECTORES=[
@@ -562,7 +572,7 @@ function switchTab(tab){
 const _fbConfig={apiKey:"AIzaSyCE_fQU5xZTVG8CvulcM4wX0nlWoggENmQ",authDomain:"campo-bilkura.firebaseapp.com",databaseURL:"https://campo-bilkura-default-rtdb.firebaseio.com",projectId:"campo-bilkura",storageBucket:"campo-bilkura.firebasestorage.app",messagingSenderId:"577573695831",appId:"1:577573695831:web:0551faa6dc6f86b31d4e12"};
 const _fbApp=firebase.initializeApp(_fbConfig);
 const _db=firebase.database();
-const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base','campo_compras','campo_hectareas','campo_feedlot_dp'];
+const _FB_KEYS=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_feedlot','campo_campos_list','campo_stock_base','campo_compras','campo_hectareas','campo_feedlot_dp','campo_hacienda_archivos'];
 
 // Sync from Firebase to localStorage on startup, then listen for changes
 function _fbKey(key){return key.replace(/_/g,'__');}
@@ -584,6 +594,7 @@ _FB_KEYS.forEach(key=>{
     if(key==='campo_compras')renderCompras(val);
     if(key==='campo_hectareas')renderStock();
     if(key==='campo_feedlot_dp'){renderFeedlotDP();renderDpAlertBanner();}
+    if(key==='campo_hacienda_archivos')renderHacienda(load('campo_hacienda'));
   });
 });
 
@@ -647,14 +658,24 @@ function parseNum(v){
 function calcStockDetalladoPorPropietario(campo){
   const hacienda=load('campo_hacienda');
   const result={};
-  hacienda.filter(r=>r.campo===campo).forEach(r=>{
+  function _ensureProp(p){if(!result[p]){result[p]={};CATS.forEach(k=>result[p][k]=0);}}
+  hacienda.forEach(r=>{
     const p=r.propietario||'Sin especificar';
-    if(!result[p]){result[p]={};CATS.forEach(k=>result[p][k]=0);}
+    if(r.evento==='Traslado interno'&&r.campoDestino===campo&&r.campo!==campo){
+      _ensureProp(p);
+      result[p][r.cat]=(result[p][r.cat]||0)+r.cant;
+      return;
+    }
+    if(r.campo!==campo)return;
+    _ensureProp(p);
     if(EVENTOS_SUMA.includes(r.evento))result[p][r.cat]=(result[p][r.cat]||0)+r.cant;
     else if(EVENTOS_RESTA.includes(r.evento))result[p][r.cat]=(result[p][r.cat]||0)-r.cant;
     else if(r.evento==='Recategorización'&&r.catDestino){
       result[p][r.cat]=(result[p][r.cat]||0)-r.cant;
       result[p][r.catDestino]=(result[p][r.catDestino]||0)+r.cant;
+    }
+    else if(r.evento==='Traslado interno'&&r.campoDestino){
+      result[p][r.cat]=(result[p][r.cat]||0)-r.cant;
     }
   });
   return result;
@@ -737,6 +758,10 @@ function calcStock(){
     else if(r.evento==='Recategorización'&&r.catDestino){
       s[r.campo][r.cat]=(s[r.campo][r.cat]||0)-r.cant;
       s[r.campo][r.catDestino]=(s[r.campo][r.catDestino]||0)+r.cant;
+    }
+    else if(r.evento==='Traslado interno'&&r.campoDestino){
+      s[r.campo][r.cat]=(s[r.campo][r.cat]||0)-r.cant;
+      if(s[r.campoDestino])s[r.campoDestino][r.cat]=(s[r.campoDestino][r.cat]||0)+r.cant;
     }
   });
   traslados.forEach(r=>{
@@ -868,6 +893,56 @@ function onSelectTropaFeedlot(){
 function toggleRecatDestino(){
   const ev=document.getElementById('h-evento').value;
   document.getElementById('h-recat-row').style.display=ev==='Recategorización'?'block':'none';
+  document.getElementById('h-traslado-row').style.display=ev==='Traslado interno'?'block':'none';
+}
+// --- Archivo adjunto en Hacienda (ej: caravanas) — se guarda aparte en campo_hacienda_archivos,
+// NO adentro de cada registro, para no re-subir todos los archivos a Firebase en cada alta/edición.
+function fmtKB(bytes){return bytes<1024?bytes+' B':(bytes/1024).toFixed(0)+' KB';}
+function _hArchivoExistente(){
+  if(!editingId.h)return null;
+  const archivos=loadObj('campo_hacienda_archivos',{});
+  return archivos[editingId.h]||null;
+}
+function renderHArchivoInfo(){
+  const el=document.getElementById('h-archivo-info');if(!el)return;
+  if(_hArchivoNuevo){
+    el.innerHTML=`📎 ${_hArchivoNuevo.nombre} (${fmtKB(_hArchivoNuevo.size)}) — se guardará al confirmar <a href="#" onclick="event.preventDefault();quitarHArchivoNuevo()" style="color:#c0392b;text-decoration:none">· Quitar</a>`;
+    return;
+  }
+  const existente=_hArchivoExistente();
+  if(existente&&_hArchivoAccion!=='quitar'){
+    el.innerHTML=`📎 Archivo actual: <a href="${existente.dataUrl}" download="${existente.nombre}" style="color:#2d6a2d;text-decoration:none">${existente.nombre}</a> <a href="#" onclick="event.preventDefault();quitarHArchivoExistente()" style="color:#c0392b;text-decoration:none">· Quitar</a>`;
+    return;
+  }
+  if(existente&&_hArchivoAccion==='quitar'){
+    el.innerHTML=`Se va a quitar el archivo adjunto al guardar. <a href="#" onclick="event.preventDefault();_hArchivoAccion=null;renderHArchivoInfo()" style="color:#2d6a2d;text-decoration:none">Deshacer</a>`;
+    return;
+  }
+  el.innerHTML='';
+}
+function onHArchivoChange(){
+  const inp=document.getElementById('h-archivo-file');
+  const file=inp.files&&inp.files[0];
+  if(!file)return;
+  if(!/\.(pdf|xls|xlsx|csv)$/i.test(file.name)){showToast('Solo se aceptan archivos PDF, Excel o CSV');inp.value='';return;}
+  if(file.size>2*1024*1024){showToast('El archivo supera los 2 MB permitidos');inp.value='';return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+    _hArchivoNuevo={nombre:file.name,tipo:file.type,size:file.size,dataUrl:reader.result};
+    _hArchivoAccion=null;
+    renderHArchivoInfo();
+  };
+  reader.onerror=()=>{showToast('No se pudo leer el archivo');inp.value='';};
+  reader.readAsDataURL(file);
+}
+function quitarHArchivoNuevo(){
+  _hArchivoNuevo=null;
+  document.getElementById('h-archivo-file').value='';
+  renderHArchivoInfo();
+}
+function quitarHArchivoExistente(){
+  _hArchivoAccion='quitar';
+  renderHArchivoInfo();
 }
 function saveHacienda(){
   const fecha=document.getElementById('h-fecha').value,cat=document.getElementById('h-cat').value,
@@ -875,23 +950,47 @@ function saveHacienda(){
     peso=document.getElementById('h-peso').value,obs=document.getElementById('h-obs').value,
     campo=document.getElementById('h-campo').value,
     nombre=document.getElementById('h-nombre').value,
-    catDestino=document.getElementById('h-cat-destino').value;
+    catDestino=document.getElementById('h-cat-destino').value,
+    campoDestino=document.getElementById('h-campo-destino').value;
   if(!fecha||!cant){showToast('Completá fecha y cantidad');return;}
   if(evento==='Recategorización'&&cat===catDestino){showToast('La categoría origen y destino no pueden ser iguales');return;}
+  if(evento==='Traslado interno'){
+    if(!campo){showToast('Para un traslado interno, elegí el campo de origen');return;}
+    if(!campoDestino){showToast('Elegí el campo destino del traslado');return;}
+    if(campo===campoDestino){showToast('El campo origen y destino no pueden ser iguales');return;}
+  }
   const propietario=document.getElementById('h-propietario').value;
-  const rec={fecha,cat,cant:Number(cant),evento,peso:parseNum(peso),obs,campo,nombre:nombre||null,catDestino:evento==='Recategorización'?catDestino:null,propietario:propietario||null};
+  const rec={fecha,cat,cant:Number(cant),evento,peso:parseNum(peso),obs,campo,nombre:nombre||null,catDestino:evento==='Recategorización'?catDestino:null,campoDestino:evento==='Traslado interno'?campoDestino:null,propietario:propietario||null};
   let data=load('campo_hacienda');
+  let recId;
   if(editingId.h){
-    data=data.map(r=>r.id===editingId.h?{...r,...rec}:r);
+    recId=editingId.h;
+    data=data.map(r=>r.id===recId?{...r,...rec}:r);
     editingId.h=null;
     document.getElementById('h-btn').textContent='Guardar registro';
     document.getElementById('h-cancel').style.display='none';
     showToast('Registro actualizado ✓');
   } else {
-    data.unshift({id:Date.now(),...rec});
+    recId=Date.now();
+    data.unshift({id:recId,...rec});
     showToast('Registro guardado ✓');
   }
   save('campo_hacienda',data);
+  // Archivo adjunto (ej: caravanas) — guarda aparte, solo sube a Firebase si realmente cambió.
+  const archivos=loadObj('campo_hacienda_archivos',{});
+  let archivosChanged=false;
+  if(_hArchivoNuevo){
+    archivos[recId]={nombre:_hArchivoNuevo.nombre,tipo:_hArchivoNuevo.tipo,dataUrl:_hArchivoNuevo.dataUrl,fecha:new Date().toISOString()};
+    archivosChanged=true;
+  } else if(_hArchivoAccion==='quitar'&&archivos[recId]){
+    delete archivos[recId];
+    archivosChanged=true;
+  }
+  if(archivosChanged)save('campo_hacienda_archivos',archivos);
+  _hArchivoNuevo=null;
+  _hArchivoAccion=null;
+  document.getElementById('h-archivo-file').value='';
+  renderHArchivoInfo();
   // Sincronizar con feedlot
   const corralLink=document.getElementById('h-tropa-feedlot').value;
   if(corralLink&&!editingId.h){
@@ -932,12 +1031,24 @@ function editHacienda(id){
   document.getElementById('h-nombre').value=r.nombre||'';
   document.getElementById('h-propietario').value=r.propietario||'';
   if(r.catDestino)document.getElementById('h-cat-destino').value=r.catDestino;
+  if(r.campoDestino)document.getElementById('h-campo-destino').value=r.campoDestino;
   toggleRecatDestino();
+  _hArchivoNuevo=null;
+  _hArchivoAccion=null;
+  document.getElementById('h-archivo-file').value='';
+  renderHArchivoInfo();
   document.getElementById('h-btn').textContent='Actualizar registro';
   document.getElementById('h-cancel').style.display='block';
   document.getElementById('sec-hacienda').scrollIntoView({behavior:'smooth'});
 }
-function deleteHacienda(id){if(!confirm('¿Borrar este registro?'))return;const data=load('campo_hacienda').filter(r=>r.id!==id);save('campo_hacienda',data);renderHacienda(data);}
+function deleteHacienda(id){
+  if(!confirm('¿Borrar este registro?'))return;
+  const data=load('campo_hacienda').filter(r=>r.id!==id);
+  save('campo_hacienda',data);
+  const archivos=loadObj('campo_hacienda_archivos',{});
+  if(archivos[id]){delete archivos[id];save('campo_hacienda_archivos',archivos);}
+  renderHacienda(data);
+}
 function renderHacienda(data){
   const filtroCampoEl=document.getElementById('h-filtro-campo'),filtroCatEl=document.getElementById('h-filtro-cat');
   const filtroCampo=filtroCampoEl?filtroCampoEl.value:'',filtroCat=filtroCatEl?filtroCatEl.value:'';
@@ -955,12 +1066,14 @@ function renderHacienda(data){
   // de esa compra al desplegar la fila, sin salir de Hacienda.
   const compraPorHacienda={};
   load('campo_compras').forEach(c=>{if(c.haciendaId)compraPorHacienda[c.haciendaId]=c;});
+  const archivosHacienda=loadObj('campo_hacienda_archivos',{});
   list.innerHTML=`<div class="h-table-wrap"><table class="h-table">
     <thead><tr><th>Fecha</th><th>Evento</th><th>Cant.</th><th>Categoría</th><th>Campo</th><th>Peso</th></tr></thead>
     <tbody>
     ${filtered.map(r=>{
       const compra=compraPorHacienda[r.id];
-      let detailInner=`${r.nombre?`🐄 <strong>${r.nombre}</strong><br>`:''}${r.catDestino?`Recategoriza a: ${r.catDestino}<br>`:''}${r.propietario?`Propietario: <strong>${r.propietario}</strong><br>`:''}${r.obs?`${r.obs}<br>`:''}`;
+      const archivo=archivosHacienda[r.id];
+      let detailInner=`${r.nombre?`🐄 <strong>${r.nombre}</strong><br>`:''}${r.catDestino?`Recategoriza a: ${r.catDestino}<br>`:''}${r.campoDestino?`Traslado interno → <strong>${r.campoDestino}</strong><br>`:''}${r.propietario?`Propietario: <strong>${r.propietario}</strong><br>`:''}${r.obs?`${r.obs}<br>`:''}${archivo?`<a href="${archivo.dataUrl}" download="${archivo.nombre}" style="color:#2d6a2d;font-weight:600;text-decoration:none">📎 ${archivo.nombre}</a><br>`:''}`;
       if(compra){
         const vencHtml=(compra.vencimientos&&compra.vencimientos.length)
           ?'<div style="margin-top:6px">'+compra.vencimientos.map((v,i)=>`<span class="venc-pill ${v.pagado?'pago':'pend'}" onclick="event.stopPropagation();toggleVencimientoPagado(${compra.id},${i})">${fmtDate(v.fecha)} · $${fmtNum(v.monto)} ${v.pagado?'✓':'⏳'}</span>`).join('')+'</div>'
@@ -2060,7 +2173,7 @@ function aplicarModoOperario(){
 
 // ── EXPORTAR / IMPORTAR ──
 function exportarDatos(){
-  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list','campo_compras','campo_hectareas','campo_feedlot_dp'];
+  const keys=['campo_hacienda','campo_gastos','campo_lluvias','campo_traslados','campo_stock_base','campo_feedlot','campo_campos_list','campo_compras','campo_hectareas','campo_feedlot_dp','campo_hacienda_archivos'];
   const backup={};
   keys.forEach(k=>{const v=localStorage.getItem(k);if(v)backup[k]=JSON.parse(v);});
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
@@ -2116,6 +2229,7 @@ window.addEventListener('online',checkForUpdate);
 // INIT
 populateCampoSelects();
 populateHaciendaFiltroCat();
+populateCategoriaSelects();
 populateTropaFeedlotSelect();
 renderStock();
 renderHacienda(load('campo_hacienda'));
