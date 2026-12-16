@@ -1017,6 +1017,7 @@ function saveHacienda(){
   document.getElementById('h-tropa-feedlot').value='';
   document.getElementById('h-propietario').value='';
   renderHacienda(data);
+  renderStock();
 }
 function editHacienda(id){
   const r=load('campo_hacienda').find(r=>r.id===id);
@@ -1049,6 +1050,7 @@ function deleteHacienda(id){
   const archivos=loadObj('campo_hacienda_archivos',{});
   if(archivos[id]){delete archivos[id];save('campo_hacienda_archivos',archivos);}
   renderHacienda(data);
+  renderStock();
 }
 function renderHacienda(data){
   const filtroCampoEl=document.getElementById('h-filtro-campo'),filtroCatEl=document.getElementById('h-filtro-cat');
@@ -1275,6 +1277,7 @@ function saveTraslado(){
   document.getElementById('t-destino').value='';
   document.getElementById('t-warn').style.display='none';
   renderTraslados(data);
+  renderStock();
 }
 function editTraslado(id){
   const r=load('campo_traslados').find(r=>r.id===id);
@@ -1291,7 +1294,7 @@ function editTraslado(id){
   document.getElementById('t-cancel').style.display='block';
   document.getElementById('sec-traslados').scrollIntoView({behavior:'smooth'});
 }
-function deleteTraslado(id){if(!confirm('¿Borrar este traslado?'))return;const data=load('campo_traslados').filter(r=>r.id!==id);save('campo_traslados',data);renderTraslados(data);}
+function deleteTraslado(id){if(!confirm('¿Borrar este traslado?'))return;const data=load('campo_traslados').filter(r=>r.id!==id);save('campo_traslados',data);renderTraslados(data);renderStock();}
 // El historial de Traslados muestra tanto los traslados cargados acá como los movimientos
 // de tipo "Traslado interno" cargados desde Hacienda (son el mismo concepto — mover hacienda
 // entre campos — así que Lucas los quiere ver juntos, aunque vivan en claves distintas).
