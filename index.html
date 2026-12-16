@@ -564,6 +564,7 @@ function switchTab(tab){
   document.querySelectorAll('.tab')[tabs.indexOf(tab)].classList.add('active');
   document.getElementById('sec-'+tab).classList.add('active');
   if(tab==='stock')renderStock();
+  if(tab==='traslados')renderTraslados(load('campo_traslados'));
   if(tab==='compras')renderCompras(load('campo_compras'));
   if(tab==='feedlot'){renderFeedlot();renderFeedlotDP();}
 }
@@ -584,7 +585,7 @@ _FB_KEYS.forEach(key=>{
     const val=typeof raw==='string'?JSON.parse(raw):raw;
     localStorage.setItem(key,JSON.stringify(val));
     // Re-render affected sections
-    if(key==='campo_hacienda'){renderHacienda(val);renderStock();}
+    if(key==='campo_hacienda'){renderHacienda(val);renderStock();renderTraslados(load('campo_traslados'));}
     if(key==='campo_gastos')renderGastos(val);
     if(key==='campo_lluvias')renderLluvias(val);
     if(key==='campo_traslados')renderTraslados(val);
@@ -1291,19 +1292,28 @@ function editTraslado(id){
   document.getElementById('sec-traslados').scrollIntoView({behavior:'smooth'});
 }
 function deleteTraslado(id){if(!confirm('¿Borrar este traslado?'))return;const data=load('campo_traslados').filter(r=>r.id!==id);save('campo_traslados',data);renderTraslados(data);}
+// El historial de Traslados muestra tanto los traslados cargados acá como los movimientos
+// de tipo "Traslado interno" cargados desde Hacienda (son el mismo concepto — mover hacienda
+// entre campos — así que Lucas los quiere ver juntos, aunque vivan en claves distintas).
 function renderTraslados(data){
-  document.getElementById('t-count').textContent=data.length;
+  const internos=load('campo_hacienda').filter(r=>r.evento==='Traslado interno'&&r.campoDestino).map(r=>({
+    id:r.id,fecha:r.fecha,cat:r.cat,cant:r.cant,origen:r.campo,destino:r.campoDestino,peso:r.peso,obs:r.obs,_fromHacienda:true
+  }));
+  const combined=[...data.map(r=>({...r,_fromHacienda:false})),...internos]
+    .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.id-a.id));
+  document.getElementById('t-count').textContent=combined.length;
   const list=document.getElementById('t-list');
-  if(!data.length){list.innerHTML='<div class="empty-state">Sin traslados registrados</div>';return;}
-  list.innerHTML=data.map(r=>`<div class="entry-row">
+  if(!combined.length){list.innerHTML='<div class="empty-state">Sin traslados registrados</div>';return;}
+  list.innerHTML=combined.map(r=>`<div class="entry-row">
     <div class="entry-main">
       <div class="entry-title arrow-txt">${r.cant} ${r.cat}</div>
       <div class="traslado-ruta">${r.origen} → ${r.destino}</div>
-      <div class="entry-sub">${fmtDate(r.fecha)}${r.peso?' · '+r.peso+' kg':''}${r.obs?' · '+r.obs:''}</div>
+      <div class="entry-sub">${fmtDate(r.fecha)}${r.peso?' · '+r.peso+' kg':''}${r.obs?' · '+r.obs:''}${r._fromHacienda?' · <span style="color:#aaa">desde Hacienda</span>':''}</div>
     </div>
     <div class="entry-actions">
-      <button class="entry-edit" onclick="editTraslado(${r.id})">✏️</button>
-      <button class="entry-delete" onclick="deleteTraslado(${r.id})">×</button>
+      ${r._fromHacienda
+        ?'<span style="font-size:11px;color:#aaa;padding:0 2px;white-space:nowrap">Editalo en Hacienda</span>'
+        :`<button class="entry-edit" onclick="editTraslado(${r.id})">✏️</button><button class="entry-delete" onclick="deleteTraslado(${r.id})">×</button>`}
     </div>
   </div>`).join('');
 }
